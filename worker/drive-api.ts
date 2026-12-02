@@ -7,16 +7,16 @@ async function key(env:Env){if(!/^[a-f\d]{64}$/i.test(env.INTEGRATION_ENCRYPTION
 async function seal(env:Env,value:string){const iv=crypto.getRandomValues(new Uint8Array(12));const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(env),encoder.encode(value));return bytes64(iv)+'.'+bytes64(new Uint8Array(encrypted));}
 async function unseal(env:Env,value:string){const [iv,body]=value.split('.');return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:from64(iv)},await key(env),from64(body)));}
 export function driveConfigured(env:Env){return !!(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET&&/^[a-f\d]{64}$/i.test(env.INTEGRATION_ENCRYPTION_KEY??''));}
-export async function beginDrive(env:Env,ownerId:string,origin:string){
+export async function beginDrive(env:Env,org:string,ownerId:string,origin:string){
  if(!driveConfigured(env))throw Error('Configura las credenciales de Google Drive en Cloudflare.');
  const state=bytes64(crypto.getRandomValues(new Uint8Array(32))),verifier=bytes64(crypto.getRandomValues(new Uint8Array(32))),challenge=bytes64(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(verifier))));
- await env.DB!.prepare('DELETE FROM integration_oauth_states WHERE expires_at<?').bind(Date.now()).run();
- await env.DB!.prepare('INSERT INTO integration_oauth_states(state,owner_id,verifier,expires_at) VALUES(?,?,?,?)').bind(state,ownerId,verifier,Date.now()+600000).run();
+ await env.DB!.prepare('DELETE FROM integration_oauth_states /*sistema*/ WHERE expires_at<?').bind(Date.now()).run();
+ await env.DB!.prepare('INSERT INTO integration_oauth_states(state,owner_id,verifier,expires_at,org_id) VALUES(?,?,?,?,?)').bind(state,ownerId,verifier,Date.now()+600000,org).run();
  const url=new URL('https://accounts.google.com/o/oauth2/v2/auth');url.search=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID!,redirect_uri:origin+'/api/integrations/drive/callback',response_type:'code',scope:'https://www.googleapis.com/auth/drive.readonly',access_type:'offline',prompt:'consent',state,code_challenge:challenge,code_challenge_method:'S256'}).toString();return url.href;
 }
-export async function finishDrive(env:Env,ownerId:string,url:URL){
+export async function finishDrive(env:Env,org:string,ownerId:string,url:URL){
  const state=url.searchParams.get('state')??'';
- const saved=await env.DB!.prepare('DELETE FROM integration_oauth_states WHERE state=? AND owner_id=? AND expires_at>? RETURNING verifier').bind(state,ownerId,Date.now()).first<{verifier:string}>();
+ const saved=await env.DB!.prepare('DELETE FROM integration_oauth_states WHERE state=? AND owner_id=? AND org_id=? AND expires_at>? RETURNING verifier').bind(state,ownerId,org,Date.now()).first<{verifier:string}>();
  if(!saved||url.searchParams.has('error')||!url.searchParams.get('code'))throw Error('La autorización de Drive no es válida o ha caducado. Vuelve a conectar.');
  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID!,client_secret:env.GOOGLE_CLIENT_SECRET!,redirect_uri:url.origin+'/api/integrations/drive/callback',grant_type:'authorization_code',code:url.searchParams.get('code')!,code_verifier:saved.verifier})});const token:any=await r.json();
  if(!r.ok||!token.refresh_token)throw Error('Google no devolvió permiso permanente. Vuelve a autorizar Drive.');

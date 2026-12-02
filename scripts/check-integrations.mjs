@@ -166,5 +166,20 @@ await db.prepare("UPDATE posts SET status='En revisión',updated_at=? WHERE id='
 await api({action:'cancel',post_id:'auto-ok'});await api({action:'cancel',post_id:'auto-team-note'});
 console.log('Passed: auto-approval toggled by the owner only, 2 hours before publication, skipped after client comments on the current version or for other clients, recorded as automatic and queued for Buffer once.');
 console.log('Passed: client-approved reels scheduled with the video audio or sent to Buffer as drafts to add music, with caption, reel metadata, video-only validation and draft-to-published sync.');
+// Dos agencias: lo de org_otra no se ve ni se toca desde org_blau (Buffer, cola, limpieza y aprobación automática).
+await db.prepare("INSERT INTO clients(id,name,color,notes,org_id) VALUES('ox','Cliente otra agencia','#13dbfb','','org_otra')").run();
+await db.prepare("INSERT INTO posts(id,client_id,title,copy,channel,format,date,status,asset,updated_at,org_id) VALUES('ox-post','ox','Ajena','Copy','Instagram','Historia','2030-07-15T10:00','Aprobado','https://drive.google.com/file/d/imageA/view','v1','org_otra')").run();
+await db.prepare("INSERT INTO buffer_jobs(post_id,client_id,state,mode,snapshot,created_at,updated_at,org_id) VALUES('ox-post','ox','queued','automatic','{\"approvedVersion\":\"otra\"}','2030-01-01','2030-01-01','org_otra')").run();
+await db.prepare("INSERT INTO buffer_bindings(client_id,service,channel_id,organization_id,channel_name,org_id) VALUES('ox','instagram','ig-ox','org1','@ajena','org_otra')").run();
+await db.prepare("INSERT INTO media_cleanup(id,object_keys,created_at,org_id) VALUES('ox-clean','[]','2030-01-01','org_otra')").run().catch(()=>{});
+const other=sql.prepare("SELECT state FROM buffer_jobs WHERE post_id='ox-post'");
+for(const action of ['cancel','reset','sync','confirmPublished','recover'])await api({action,post_id:'ox-post'},404);
+assert.equal((await integrationApi(new Request('https://test.local/api/integrations?post_id=ox-post'),env,user)).status,404);
+await api({action:'bind',client_id:'ox',service:'instagram',channel_id:'ig-a'},400);await api({action:'bind',client_id:'ox',service:'instagram',channel_id:''},400);
+const settings=await (await integrationApi(new Request('https://test.local/api/integrations'),env,user)).json();assert.ok(!settings.bindings.some(b=>b.client_id==='ox'),'bindings of another agency must not be listed');
+assert.equal(other.get().state,'queued','foreign Buffer job untouched by this agency');
+assert.equal(sql.prepare("SELECT channel_id FROM buffer_bindings WHERE client_id='ox'").get().channel_id,'ig-ox');
+for(const t of ['buffer_jobs','buffer_bindings','posts','clients'])sql.exec(`DELETE FROM ${t} WHERE org_id='org_otra'`);
+console.log('Passed: Buffer posts, jobs and bindings of another agency are invisible and untouchable from this one.');
 const removeClient=await ownerApi.POST(new Request('https://test.local/api/workspace',{method:'POST',headers:{Origin:'https://test.local','Content-Type':'application/json'},body:JSON.stringify({action:'deleteClient',id:'a',confirmName:'Cliente A'})}));assert.equal(removeClient.status,200,JSON.stringify(await removeClient.clone().json()));assert.equal(objects.size,0);assert.ok(await db.prepare("SELECT id FROM clients WHERE id='b'").first());assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM buffer_jobs').first()).count,0);
 console.log('Passed: OAuth state and encryption, channel isolation, server permissions, Madrid DST, approved-only sending, concurrent duplicate protection, streaming copies, cancellation, uncertain-send reconciliation, automatic client approval for Instagram and LinkedIn posts only, preview exclusion, durable queue, approval preserved on failure and safe cleanup.');
