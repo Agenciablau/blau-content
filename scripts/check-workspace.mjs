@@ -126,7 +126,7 @@ identity={userId:'different-dispatch-id',email:'owner@example.com',displayName:'
 // Published records are immutable; undated drafts and compatible formats are supported.
 let approved=(await get()).posts.find(x=>x.id===previewPost.id);
 assert.equal((await get()).reviews[0].role,'team','Preview decisions must not be attributed to a client');
-await post({...approved,action:'post',status:'Publicado'});
+assert.equal(sql.prepare('SELECT state FROM buffer_jobs WHERE post_id=?').get(previewPost.id)?.state,'queued','La aprobación del equipo también se envía a Buffer');sql.prepare("UPDATE buffer_jobs SET state='cancelled' WHERE post_id=?").run(previewPost.id);await post({...approved,action:'post',status:'Publicado'});
 let published=(await get()).posts.find(x=>x.id===approved.id);
 await post({...published,action:'post',copy:'Overwrite published'},400);
 
@@ -236,6 +236,7 @@ const doomedPost=(await get()).posts.find(p=>p.client_id===doomed.id);
 await post({action:'comment',id:doomedPost.id,body:'Comentario del cliente'});
 await post({action:'review',id:doomedPost.id,updated_at:doomedPost.updated_at,status:'Aprobado',body:'Aprobación de prueba'});
 const approvedDoomed=(await get()).posts.find(p=>p.id===doomedPost.id);
+sql.prepare("UPDATE buffer_jobs SET state='cancelled' WHERE post_id=?").run(doomedPost.id);
 await post({...approvedDoomed,action:'post',status:'Publicado'});
 await post({action:'member',email:'doomed@example.com',role:'client',client_id:doomed.id});
 identity={userId:'profile-team',email:'profile-team@example.com',displayName:'Team'};
@@ -267,6 +268,7 @@ await post({...draft,title:'Reasignación',status:'En revisión'});
 let moving=(await get()).posts.find(p=>p.title==='Reasignación');
 await post({action:'comment',id:moving.id,body:'Comentario del cliente anterior'});
 await post({action:'review',id:moving.id,updated_at:moving.updated_at,status:'Aprobado'});
+sql.prepare('DELETE FROM buffer_jobs WHERE post_id=?').run(moving.id);// La reasignación exige que no haya envío; aquí solo se prueba la reasignación.
 moving=(await get()).posts.find(p=>p.id===moving.id);
 const previousVersion={...moving};
 identity={userId:'profile-team',email:'profile-team@example.com',displayName:'Team'};
