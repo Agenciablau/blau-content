@@ -3,6 +3,7 @@ import {linkClerkIdentity} from './identity';
 import {createWorkspaceApi} from './workspace';
 import type {Env} from './types';
 import {integrationApi,processStoryQueue,cleanupMedia} from './integrations';
+import {platformApi} from './platform';
 import {sendDigests} from './email-digest';
 import {autoApprove} from './auto-approve';
 /** Con Clerk activo el navegador carga clerk-js, habla con su API y muestra imágenes y el desafío anti-bots (Cloudflare y Clerk Protect) desde estos orígenes. */
@@ -22,6 +23,11 @@ export default {
   if(!user){if(url.pathname.startsWith('/api/'))return secure(Response.json({error:'Inicia sesión con tu correo para acceder.'},{status:401}));if(clerkSources(env)&&(request.method==='GET'||request.method==='HEAD')&&!url.pathname.startsWith('/auth/'))return secure(await env.ASSETS.fetch(request));return secure(new Response('<!doctype html><html lang="es"><meta charset="utf-8"><title>Blau Content</title><h1>Blau Content</h1><p>Inicia sesión mediante el acceso de Cloudflare.</p><a href="/cdn-cgi/access/login">Iniciar sesión</a></html>',{status:401,headers:{'Content-Type':'text/html; charset=utf-8'}}));}
   if(url.pathname==='/auth/logout')return Response.redirect(url.origin+'/cdn-cgi/access/logout',302);
   if(url.pathname.startsWith('/api/integrations')){try{return secure(await integrationApi(request,env,user));}catch{return secure(Response.json({error:'No se pudo completar la integración. Revisa la configuración y las migraciones.'},{status:500}));}}
+  if(url.pathname==='/api/platform'){
+   if(request.method!=='GET'&&request.method!=='POST')return secure(new Response('Método no permitido.',{status:405,headers:{Allow:'GET, POST'}}));
+   if(request.method==='POST'&&(request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.startsWith('application/json')))return secure(Response.json({error:'Origen o formato no permitido.'},{status:403}));
+   try{return secure(await platformApi(request,env,user));}catch{return secure(Response.json({error:'No se pudo completar la acción de plataforma.'},{status:500}));}
+  }
   if(url.pathname==='/api/workspace'){
    if(request.method!=='GET'&&request.method!=='POST')return secure(new Response('Método no permitido.',{status:405,headers:{Allow:'GET, POST'}}));
    if(request.method==='POST'&&(request.headers.get('Origin')!==url.origin||!request.headers.get('Content-Type')?.startsWith('application/json')))return secure(Response.json({error:'Origen o formato no permitido.'},{status:403}));

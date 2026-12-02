@@ -2,9 +2,9 @@
 export const DEFAULT_ORG='org_blau';
 /** Rol de la app según la membresía: owner/team/collaborator igual; client_* = cliente; 'admin' aún no tiene permisos propios. */
 export const roleOf=(r:string)=>r==='owner'||r==='team'||r==='collaborator'?r:r==='client_approver'||r==='client_viewer'?'client':'none';
-/** Membresía activa de un correo: la de Blau si está en varias agencias; si no, la más antigua. */
+/** Membresía activa de un correo (nunca en una agencia suspendida): la de Blau si está en varias agencias; si no, la más antigua. */
 export async function membershipOf(db:D1Database,email:string){
- return db.prepare("SELECT ms.id,ms.org_id,ms.role,ms.client_id,ms.permissions FROM memberships ms JOIN users u ON u.id=ms.user_id JOIN organizations o ON o.id=ms.org_id WHERE u.email=? AND ms.status='active' AND ms.deleted_at IS NULL AND o.deleted_at IS NULL ORDER BY (ms.org_id=?) DESC,ms.created_at,ms.id LIMIT 1").bind(email.toLowerCase(),DEFAULT_ORG).first<any>();
+ return db.prepare("SELECT ms.id,ms.org_id,ms.role,ms.client_id,ms.permissions FROM memberships ms JOIN users u ON u.id=ms.user_id JOIN organizations o ON o.id=ms.org_id WHERE u.email=? AND ms.status='active' AND ms.deleted_at IS NULL AND o.deleted_at IS NULL AND o.status<>'suspended' ORDER BY (ms.org_id=?) DESC,ms.created_at,ms.id LIMIT 1").bind(email.toLowerCase(),DEFAULT_ORG).first<any>();
 }
 /** Propietario de la agencia (usuario con membresía 'owner' activa). */
 export async function ownerOf(db:D1Database,org:string){
