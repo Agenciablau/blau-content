@@ -43,7 +43,7 @@ async function context(){
 /** Accesos de la agencia con la forma antigua de members/member_clients: Blau lee sus tablas y las demás agencias, sus membresías. */
 async function accessRows(c:any){
  if(c.legacy)return {members:(await c.db.prepare('SELECT * FROM members ORDER BY role,email').all()).results,marks:(await c.db.prepare('SELECT email,client_id FROM member_clients ORDER BY rowid').all()).results};
- const rows=(await c.db.prepare("SELECT u.email,ms.role,ms.client_id,u.name,ms.permissions FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND ms.deleted_at IS NULL ORDER BY ms.role,u.email").bind(c.org).all()).results;
+ const rows=(await c.db.prepare("SELECT u.email,ms.role,ms.client_id,u.name,ms.permissions FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND ms.deleted_at IS NULL AND ms.role<>'owner' ORDER BY ms.role,u.email").bind(c.org).all()).results;
  const marks=(await c.db.prepare("SELECT u.email,mc.client_id FROM membership_clients mc JOIN memberships ms ON ms.id=mc.membership_id JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND ms.deleted_at IS NULL ORDER BY mc.rowid").bind(c.org).all()).results;
  return {members:rows.map((r:any)=>({...r,role:r.role==='client_approver'||r.role==='client_viewer'?'client':r.role,client_id:r.client_id??null})),marks};
 }
