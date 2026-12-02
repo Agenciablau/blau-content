@@ -17,7 +17,7 @@ INSERT INTO posts(id,client_id,title,channel,format,date,status,updated_at,clien
 ('p3','a','Aprobado por cliente','LinkedIn','Imagen','','Aprobado','2026-10-27T16:00:00.000Z:v3',''),
 ('p4','b','Post de B','Instagram','Reel','','Cambios solicitados','2026-10-27T17:00:00.000Z:v4',''),
 ('p5','a','Reasignado','Instagram','Reel','','En revisión','2026-10-20T15:00:00.000Z:v5','2026-10-27T14:30:00.000Z');
-INSERT INTO reviews VALUES('r1','p3','Ana','cliente@a.com','client','Aprobado','{}','2026-10-27T16:00:00.000Z'),('r2','p4','Bea','cliente@b.com','client','Cambios solicitados','{}','2026-10-27T17:00:00.000Z');
+INSERT INTO reviews(id,post_id,actor,email,role,decision,snapshot,created_at) VALUES('r1','p3','Ana','cliente@a.com','client','Aprobado','{}','2026-10-27T16:00:00.000Z'),('r2','p4','Bea','cliente@b.com','client','Cambios solicitados','{}','2026-10-27T17:00:00.000Z');
 INSERT INTO comments(id,post_id,author,body,created_at,role,resolved) VALUES
 ('c1','p1','Ana','¿Podemos cambiar la portada?','2026-10-27T15:30:00.000Z','client',0),
 ('c2','p4','Bea','Cambia el texto','2026-10-27T17:00:00.000Z','client',0),
@@ -27,7 +27,7 @@ INSERT INTO comments(id,post_id,author,body,created_at,role,resolved) VALUES
 ('c6','p1','Ana','Comentario antiguo','2026-10-26T15:30:00.000Z','client',0);`);
 const sent=[];globalThis.fetch=async(url,init)=>{assert.equal(url,'https://api.brevo.com/v3/smtp/email');assert.equal(init.headers['api-key'],'fake-brevo-key');const b=JSON.parse(init.body);assert.equal(b.to.length,1);sent.push({to:b.to[0].email,html:b.htmlContent,text:b.textContent,subject:b.subject});return new Response('{}',{status:201});};
 const env={DB:db,BREVO_API_KEY:'fake-brevo-key',EMAIL_FROM:'avisos@example.com',APP_ORIGIN:'https://app.example.com'};
-sql.exec(`INSERT INTO email_digests VALUES('team:2026-10-27 10:00','2026-10-26T21:00:00.000Z','2026-10-27T09:00:00.000Z',0,'','2026-10-27T09:00:00.000Z'),('client:2026-10-27 10:00','2026-10-26T21:00:00.000Z','2026-10-27T09:00:00.000Z',0,'','2026-10-27T09:00:00.000Z')`);
+sql.exec(`INSERT INTO email_digests(slot,window_from,window_to,sent,error,created_at) VALUES('team:2026-10-27 10:00','2026-10-26T21:00:00.000Z','2026-10-27T09:00:00.000Z',0,'','2026-10-27T09:00:00.000Z'),('client:2026-10-27 10:00','2026-10-26T21:00:00.000Z','2026-10-27T09:00:00.000Z',0,'','2026-10-27T09:00:00.000Z')`);
 await sendDigests({...env,BREVO_API_KEY:undefined},new Date('2026-10-27T21:00:00Z'));assert.equal(sent.length,0);
 await sendDigests(env,new Date('2026-10-27T20:59:00Z'));assert.equal(sent.length,0);
 await sendDigests(env,new Date('2026-10-27T21:00:00Z'));
