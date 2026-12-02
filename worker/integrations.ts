@@ -15,7 +15,7 @@ export async function integrationApi(request:Request,env:Env,user:User):Promise<
  const workspace=await db.prepare('SELECT * FROM workspace WHERE id=1').first<any>();
  const member=await db.prepare('SELECT role FROM members WHERE email=?').bind(user.email.toLowerCase()).first<any>();
  const owner=!!workspace&&(workspace.owner===user.userId||workspace.email===user.email.toLowerCase()),staff=owner||member?.role==='team';
- if(!staff)return fail('Solo el equipo puede utilizar esta integración.',403);
+ if(!staff){if(await db.prepare("SELECT 1 FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE u.email=? AND ms.org_id<>? AND ms.status='active' AND ms.deleted_at IS NULL").bind(user.email.toLowerCase(),org).first())return fail('Las integraciones aún no están disponibles para esta agencia.',403);return fail('Solo el equipo puede utilizar esta integración.',403);}
  if(url.searchParams.has('preview'))return fail('La vista de cliente no permite utilizar Buffer.',403);
  if(request.method==='GET'&&url.pathname==='/api/integrations/drive/callback'){
   if(!owner)return fail('Solo el administrador puede conectar Drive.',403);
