@@ -41,3 +41,15 @@ assert.equal((await get(clerk,'/api/workspace',{Authorization:'Bearer a.b.c'})).
 assert.equal((await get(access,'/api/workspace',{Authorization:'Bearer '+await token()})).status,401,'Sin CLERK_ISSUER el token de Clerk no vale');
 assert.equal(sql.prepare("SELECT COUNT(*) n FROM auth_identities WHERE provider='clerk'").get().n,1,'La identidad de Clerk queda enlazada');
 console.log('Passed: Clerk entry gate: public configuration, CSP only with Clerk, app served without session but never data, Clerk token access by verified email, unknown accounts refused.');
+{
+ const inv=(await import('data:text/javascript;base64,'+Buffer.from((await build({entryPoints:['worker/clerk-invite.ts'],bundle:true,write:false,format:'esm',platform:'node',target:'es2022'})).outputFiles[0].text).toString('base64'))).inviteClerk;
+ const calls=[];const prev=globalThis.fetch;let reply=()=>Response.json({});globalThis.fetch=async(u,o)=>{if(String(u).startsWith('https://api.clerk.com/')){calls.push({u:String(u),o});return reply();}return prev(u,o);};
+ const env={CLERK_ISSUER:issuer,CLERK_SECRET_KEY:'sk_test_x',APP_ORIGIN:'https://content.example.com'};
+ assert.equal(await inv({CLERK_ISSUER:issuer},'a@example.com'),'off');assert.equal(await inv({CLERK_SECRET_KEY:'sk_test_x'},'a@example.com'),'off');assert.equal(calls.length,0,'Sin clave o sin Clerk no se llama a Clerk');
+ assert.equal(await inv(env,'a@example.com'),'sent');assert.equal(calls[0].u,'https://api.clerk.com/v1/invitations');assert.equal(calls[0].o.headers.Authorization,'Bearer sk_test_x');
+ assert.deepEqual(JSON.parse(calls[0].o.body),{email_address:'a@example.com',redirect_url:'https://content.example.com',notify:true,ignore_existing:true});
+ reply=()=>Response.json({errors:[{code:'form_identifier_exists'}]},{status:422});assert.equal(await inv(env,'a@example.com'),'exists');
+ reply=()=>Response.json({},{status:500});assert.equal(await inv(env,'a@example.com'),'failed');
+ reply=()=>{throw Error('red');};assert.equal(await inv(env,'a@example.com'),'failed');
+ globalThis.fetch=prev;console.log('Passed: Clerk invitations: off without key, correct request, existing account tolerated, failures reported.');
+}
