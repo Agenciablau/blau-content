@@ -12,10 +12,14 @@ const old=new DatabaseSync(':memory:');apply(old,upto('0025'));
 old.exec(`INSERT INTO clients(id,name,color) VALUES('c1','A','#fff');
 INSERT INTO workspace VALUES(1,'o','owner@example.com','Owner');
 INSERT INTO members(email,role,client_id,name,permissions) VALUES('cli@example.com','client','c1','C','');
-INSERT INTO posts(id,client_id,title,channel,format,date,status,updated_at) VALUES('p1','c1','t','Instagram','Reel','2026-01-01','Borrador','x');`);
+INSERT INTO posts(id,client_id,title,channel,format,date,status,updated_at) VALUES('p1','c1','t','Instagram','Reel','2026-01-01','Borrador','x');
+INSERT INTO week_notes(week,focus,note,updated_at) VALUES('2030-03-04','["a"]','nota','x');
+INSERT INTO week_hidden(kind,ref_id,created_at) VALUES('task','t1','x');`);
 apply(old,files.filter(f=>f>='0025'));
 assert.equal(q(old,'SELECT org_id FROM posts')[0].org_id,'org_blau','Los datos existentes pasan a la agencia de Blau');
 assert.equal(q(old,'SELECT COUNT(*) n FROM members')[0].n,1,'Las tablas antiguas siguen intactas');
+assert.deepEqual({...q(old,'SELECT org_id,week,focus,note FROM week_notes')[0]},{org_id:'org_blau',week:'2030-03-04',focus:'["a"]',note:'nota'},'La reconstrucción de week_notes conserva los datos');
+assert.deepEqual({...q(old,'SELECT org_id,kind,ref_id FROM week_hidden')[0]},{org_id:'org_blau',kind:'task',ref_id:'t1'},'La reconstrucción de week_hidden conserva los datos');
 // Borrar una marca (como hace el Worker actual) no debe fallar por las tablas nuevas.
 old.exec("DELETE FROM members WHERE client_id='c1'; DELETE FROM posts WHERE client_id='c1'; DELETE FROM clients WHERE id='c1'");
 assert.equal(q(old,"SELECT COUNT(*) n FROM clients WHERE id='c1'")[0].n,0,'Se puede borrar una marca');
