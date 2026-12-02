@@ -663,6 +663,7 @@ console.log('Passed: pending comments marked as resolved without replying by sta
  ins(`INSERT INTO project_reviews(id,org_id,task_id,actor,email,role,decision,created_at) VALUES('x-preview',${o},'x-task','Ajeno','a@x.com','client','Aprobado','x')`);
  ins(`INSERT INTO project_notes(id,org_id,project_id,title,body,secret,author,created_at,updated_at,visible) VALUES('x-note',${o},'x-proj','Nota ajena','cuerpo','','Ajeno','x','v1',1)`);
  ins(`INSERT INTO project_note_views(id,org_id,note_id,email,name,created_at) VALUES('x-nview',${o},'x-note','a@x.com','Ajeno','x')`);
+<<<<<<< HEAD
  ins(`INSERT INTO week_plan(id,org_id,week,day,position,kind,ref_id,title,priority,done,created_at,updated_at) VALUES('x-card',${o},'2031-01-06',1,0,'free','','Tarjeta ajena',0,0,'x','x')`);
  ins(`INSERT INTO week_notes(org_id,week,focus,note,updated_at) VALUES(${o},'2031-01-06','[]','Nota de semana ajena','x')`);
  ins(`INSERT INTO week_hidden(org_id,kind,ref_id,created_at) VALUES(${o},'task','x-task','x')`);
@@ -670,6 +671,10 @@ console.log('Passed: pending comments marked as resolved without replying by sta
  ins(`INSERT INTO campaign_moments(id,org_id,campaign_id,name,start_date,end_date) VALUES('x-moment',${o},'x-camp','Momento ajeno','2031-01-01','2031-01-02')`);
  const view=JSON.stringify(await get());
  const needles=['x-card','Tarjeta ajena','Nota de semana ajena','x-camp','Campaña ajena','x-moment','Momento ajeno','x-client','x-post','Comentario ajeno','x-review','Fecha ajena','x-proj','Proyecto ajeno','Tarea ajena','Comentario de tarea ajeno','x-preview','Nota ajena','x-nview'];
+=======
+ const view=JSON.stringify(await get());
+ const needles=['x-client','x-post','Comentario ajeno','x-review','Fecha ajena','x-proj','Proyecto ajeno','Tarea ajena','Comentario de tarea ajeno','x-preview','Nota ajena','x-nview'];
+>>>>>>> origin/main
  for(const needle of needles)assert.ok(!view.includes(needle),'GET no debe mostrar datos de otra agencia: '+needle);
  const exported=JSON.stringify(await (await api.GET(new Request('https://test.local/api/workspace?export=1'))).json());
  for(const needle of needles)assert.ok(!exported.includes(needle),'La exportación no debe incluir datos de otra agencia: '+needle);
@@ -699,6 +704,7 @@ console.log('Passed: pending comments marked as resolved without replying by sta
  await post({action:'projectNote',project_id:'x-proj',title:'Nueva en proyecto ajeno'},404);
  await post({action:'revealProjectNote',id:'x-note'},404);
  await post({action:'deleteProjectNote',id:'x-note'},404);
+<<<<<<< HEAD
  await post({action:'weekFree',id:'x-card',title:'Robada'},404);
  await post({action:'weekUnplace',id:'x-card'},404);
  await post({action:'weekDone',id:'x-card',done:true},404);
@@ -715,6 +721,8 @@ console.log('Passed: pending comments marked as resolved without replying by sta
  await post({action:'selectionSave',id:'x-post',updated_at:'v1',selection:null},404);
  await post({action:'selectionApprove',id:'x-post',updated_at:'v1',final:[]},404);
  await post({action:'ideaApprove',id:'x-post',updated_at:'v1'},404);
+=======
+>>>>>>> origin/main
  await post({action:'project',client_id:'x-client',name:'Proyecto en marca ajena',phases:ph},400);
  await post({action:'post',client_id:'x-client',title:'Nuevo en marca ajena',channel:'Instagram',format:'Imagen',date:'2026-12-01T10:00',status:'Borrador',asset:''},400);
  assert.equal(sql.prepare("SELECT COUNT(*) n FROM posts WHERE org_id='org_otra'").get().n,1,'El post ajeno sigue intacto');
@@ -723,6 +731,7 @@ console.log('Passed: pending comments marked as resolved without replying by sta
  assert.equal(sql.prepare("SELECT name FROM clients WHERE id='x-client'").get().name,'Marca ajena');
  assert.equal(sql.prepare("SELECT COUNT(*) n FROM key_dates WHERE id='x-date'").get().n,1);
  assert.equal(sql.prepare("SELECT name FROM projects WHERE id='x-proj'").get().name,'Proyecto ajeno');
+<<<<<<< HEAD
  assert.equal(sql.prepare("SELECT title FROM week_plan WHERE id='x-card'").get().title,'Tarjeta ajena');
  assert.equal(sql.prepare("SELECT COUNT(*) n FROM week_plan WHERE org_id='org_otra'").get().n,1);
  assert.equal(sql.prepare("SELECT note FROM week_notes WHERE org_id='org_otra' AND week='2031-01-06'").get().note,'Nota de semana ajena');
@@ -730,12 +739,18 @@ console.log('Passed: pending comments marked as resolved without replying by sta
  assert.equal(sql.prepare("SELECT COUNT(*) n FROM week_hidden WHERE org_id='org_otra'").get().n,1);
  assert.equal(sql.prepare("SELECT name FROM campaigns WHERE id='x-camp'").get().name,'Campaña ajena');
  assert.equal(sql.prepare("SELECT COUNT(*) n FROM campaign_moments WHERE id='x-moment'").get().n,1);
+=======
+>>>>>>> origin/main
  assert.equal(sql.prepare("SELECT title,column_key FROM project_tasks WHERE id='x-task'").get().column_key,'review');
  for(const t of ['project_tasks','project_comments','project_reviews','project_notes','project_note_views','projects'])assert.equal(sql.prepare(`SELECT COUNT(*) n FROM ${t} WHERE org_id='org_otra'`).get().n,1,t+' ajeno intacto');
  assert.equal(sql.prepare("SELECT COUNT(*) n FROM projects WHERE org_id<>'org_blau' AND id<>'x-proj'").get().n,0);
  // Lo creado desde org_blau lleva su org_id.
  assert.equal(sql.prepare("SELECT COUNT(*) n FROM posts WHERE org_id<>'org_blau' AND id<>'x-post'").get().n,0);
  assert.equal(sql.prepare("SELECT COUNT(*) n FROM clients WHERE org_id<>'org_blau' AND id<>'x-client'").get().n,0);
+<<<<<<< HEAD
  sql.exec("DELETE FROM buffer_jobs WHERE post_id='x-post';DELETE FROM reviews WHERE id='x-review';DELETE FROM comments WHERE id='x-comment';DELETE FROM key_dates WHERE id='x-date';DELETE FROM posts WHERE id='x-post';DELETE FROM week_plan WHERE id='x-card';DELETE FROM week_notes WHERE week='2031-01-06';DELETE FROM week_hidden WHERE ref_id='x-task';DELETE FROM campaign_moments WHERE id='x-moment';DELETE FROM campaigns WHERE id='x-camp';DELETE FROM project_note_views WHERE id='x-nview';DELETE FROM project_notes WHERE id='x-note';DELETE FROM project_reviews WHERE id='x-preview';DELETE FROM project_comments WHERE id='x-pcomment';DELETE FROM project_tasks WHERE id='x-task';DELETE FROM projects WHERE id='x-proj';DELETE FROM clients WHERE id='x-client'");
+=======
+ sql.exec("DELETE FROM buffer_jobs WHERE post_id='x-post';DELETE FROM reviews WHERE id='x-review';DELETE FROM comments WHERE id='x-comment';DELETE FROM key_dates WHERE id='x-date';DELETE FROM posts WHERE id='x-post';DELETE FROM project_note_views WHERE id='x-nview';DELETE FROM project_notes WHERE id='x-note';DELETE FROM project_reviews WHERE id='x-preview';DELETE FROM project_comments WHERE id='x-pcomment';DELETE FROM project_tasks WHERE id='x-task';DELETE FROM projects WHERE id='x-proj';DELETE FROM clients WHERE id='x-client'");
+>>>>>>> origin/main
  console.log('Passed: data from another agency is invisible and untouchable from this one (lists, export, edit, comment, review, delete, reassign, key dates, projects, tasks, task comments and reviews, and project notes).');
 }
