@@ -1,6 +1,6 @@
 # Blau Content: instrucciones para Claude
 
-Aplicación de gestión de contenidos de Agencia Blau para el equipo y sus clientes. Producción: https://app.agenciablau.com. Repositorio: `Agenciablau/blau-content`, rama `main`.
+Aplicación de gestión de contenidos de Agencia Blau para el equipo y sus clientes. Producción: https://content.getblau.com. Repositorio: `Agenciablau/blau-content`, rama `main`.
 
 El prototipo de `contento-calendario.elatedgiant9.chatgpt.site` es un proyecto separado y antiguo. No lo uses como fuente ni copies su código o su comportamiento.
 
