@@ -772,7 +772,7 @@ console.log('Passed: pending comments marked as resolved without replying by sta
  let d=await get(200);assert.equal(d.role,'owner','El dueño de la agencia 2 es owner allí');
  assert.deepEqual(d.clients.map(x=>x.name),['Marca Dos'],'Solo ve los clientes de su agencia');
  assert.deepEqual(d.posts.map(x=>x.title),['Post de la agencia 2']);
- assert.deepEqual(d.members.map(x=>x.email).sort(),['ambas@example.com','cliente2@example.com','dueno2@example.com','equipo2@example.com'],'Los accesos salen de sus membresías, sin los de Blau');
+ assert.deepEqual(d.members.map(x=>x.email).sort(),['ambas@example.com','cliente2@example.com','equipo2@example.com'],'Los accesos salen de sus membresías, sin los de Blau y sin el propietario, que la app muestra aparte');
  assert.equal(d.members.find(x=>x.email==='cliente2@example.com').role,'client');
  const exp=await (await api.GET(new Request('https://test.local/api/workspace?export=1'))).json();
  assert.deepEqual(exp.clients.map(x=>x.name),['Marca Dos']);assert.ok(!exp.members.some(x=>x.email==='owner@example.com'),'La copia no incluye accesos de Blau');
