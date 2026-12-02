@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 const sql=new DatabaseSync(':memory:');
-for(const migration of ['0000_next_whirlwind.sql','0001_lively_slapstick.sql','0002_client_profiles.sql','0003_buffer_integration.sql','0004_comment_inbox.sql','0005_post_client_changes.sql','0006_email_digests.sql','0007_member_names.sql','0008_key_dates_internal_notes.sql','0009_reel_buffer_music.sql','0010_buffer_linkedin.sql','0011_projects.sql','0012_comment_edits.sql','0013_member_clients.sql','0014_collaborator_permissions.sql','0015_project_notes.sql','0016_project_note_views.sql','0017_project_note_visible.sql','0018_week_planner_monthly_projects.sql','0019_week_hidden.sql','0020_labs.sql','0021_labs_ideas.sql','0022_post_material.sql','0023_reel_cover_offset.sql','0024_post_no_buffer.sql'])sql.exec(readFileSync('migrations/'+migration,'utf8'));
+for(const migration of ['0000_next_whirlwind.sql','0001_lively_slapstick.sql','0002_client_profiles.sql','0003_buffer_integration.sql','0004_comment_inbox.sql','0005_post_client_changes.sql','0006_email_digests.sql','0007_member_names.sql','0008_key_dates_internal_notes.sql','0009_reel_buffer_music.sql','0010_buffer_linkedin.sql','0011_projects.sql','0012_comment_edits.sql','0013_member_clients.sql','0014_collaborator_permissions.sql','0015_project_notes.sql','0016_project_note_views.sql','0017_project_note_visible.sql','0018_week_planner_monthly_projects.sql','0019_week_hidden.sql','0020_labs.sql','0021_labs_ideas.sql','0022_post_material.sql','0023_reel_cover_offset.sql','0024_post_no_buffer.sql','0025_multiagencia_estructura.sql'])sql.exec(readFileSync('migrations/'+migration,'utf8'));
 class Statement{
  constructor(q,args=[]){this.q=q;this.args=args;}
  bind(...args){return new Statement(this.q,args);}
@@ -332,7 +332,7 @@ const fullBackup=await (await api.GET(new Request('https://test.local/api/worksp
 await post({action:'import',backup:fullBackup},400);
 for(const t of ['project_reviews','project_comments','project_tasks','projects','reviews','comments','buffer_jobs','posts','members','key_dates','buffer_bindings','clients'])sql.exec(`DELETE FROM ${t}`);
 await post({action:'import',backup:fullBackup});
-assert.deepEqual(sql.prepare('SELECT id,client_id,date,title,yearly FROM key_dates ORDER BY id').all().map(r=>({...r})),fullBackup.key_dates.map(({created_at,...r})=>r).sort((x,y)=>x.id.localeCompare(y.id)));
+assert.deepEqual(sql.prepare('SELECT id,client_id,date,title,yearly FROM key_dates ORDER BY id').all().map(r=>({...r})),fullBackup.key_dates.map(({created_at,org_id,...r})=>r).sort((x,y)=>x.id.localeCompare(y.id)));
 assert.equal(sql.prepare('SELECT COUNT(*) n FROM comments WHERE internal=1').get().n,fullBackup.comments.filter(c=>c.internal===1).length);
 assert.ok(!(await as('named@example.com',get)()).comments.some(c=>c.internal));
 const legacy={...fullBackup};delete legacy.key_dates;for(const t of ['reviews','comments','posts','members','key_dates','clients'])sql.exec(`DELETE FROM ${t}`);await post({action:'import',backup:legacy});assert.equal(sql.prepare('SELECT COUNT(*) n FROM key_dates').get().n,0);
