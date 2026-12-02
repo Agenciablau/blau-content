@@ -32,7 +32,7 @@ async function context(){
  const org:string=ms?.org_id??DEFAULT_ORG,legacy=org===DEFAULT_ORG;
  // Blau conserva su tabla workspace; las demás agencias toman el propietario de sus membresías.
  let w:any=legacy?await db.prepare('SELECT * FROM workspace WHERE id=1').first():null;
- if(!legacy){const o:any=await db.prepare("SELECT u.id,u.email FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND ms.role='owner' AND ms.status='active' AND ms.deleted_at IS NULL ORDER BY ms.created_at,ms.id LIMIT 1").bind(org).first();if(o)w={owner:o.id,email:o.email,owner_name:''};}
+ if(!legacy){const o:any=await db.prepare("SELECT u.id,u.email,u.name FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND ms.role='owner' AND ms.status='active' AND ms.deleted_at IS NULL ORDER BY ms.created_at,ms.id LIMIT 1").bind(org).first();if(o)w={owner:o.id,email:o.email,owner_name:o.name??''};}
  let more:string[]=[];
  // Si el espejo no copió a alguien de Blau (datos que no encajan) se usa members, como hasta ahora.
  if(ms)more=ms.role==='collaborator'?(await db.prepare('SELECT client_id FROM membership_clients WHERE membership_id=? ORDER BY rowid').bind(ms.id).all<any>()).results.map((r:any)=>r.client_id):[];
@@ -83,7 +83,7 @@ async function GET(req?:Request){
  const reviewScope=scope+(scoped?' AND created_at > (SELECT client_changed_at FROM posts WHERE posts.id=reviews.post_id)':'');
  const co=await c.db.prepare('SELECT * FROM comments WHERE org_id=?'+commentScope+' ORDER BY created_at, rowid').bind(c.org,...bs).all();
  const history=await c.db.prepare('SELECT id,post_id,actor,role,decision,snapshot,created_at FROM reviews WHERE org_id=?'+reviewScope+' ORDER BY created_at DESC').bind(c.org,...bs).all();
- const acc=c.role==='owner'||c.role==='team'||c.legacy?await accessRows(c):{members:[],marks:[]};const m={results:c.role==='owner'?acc.members:c.role==='team'?acc.members.filter((x:any)=>x.role==='client'||x.role==='collaborator').map((x:any)=>({email:x.email,role:x.role,client_id:x.client_id,name:x.name,permissions:x.permissions})).sort((a:any,b:any)=>a.email<b.email?-1:1):[]};
+ const acc=c.role==='owner'||c.role==='team'?await accessRows(c):{members:[],marks:[]};const m={results:c.role==='owner'?acc.members:c.role==='team'?acc.members.filter((x:any)=>x.role==='client'||x.role==='collaborator').map((x:any)=>({email:x.email,role:x.role,client_id:x.client_id,name:x.name,permissions:x.permissions})).sort((a:any,b:any)=>a.email<b.email?-1:1):[]};
  const extraMarks=c.role==='owner'||c.role==='team'?acc.marks:[];
  const jobs=await c.db.prepare('SELECT post_id,state,mode,error,updated_at FROM buffer_jobs WHERE org_id=?'+(client?` AND client_id ${inSoc} AND post_id IN (SELECT id FROM posts WHERE ${clientVisible})`:scoped?` AND client_id ${inSoc}`:'')).bind(c.org,...bs).all();
  const keyDates=await c.db.prepare('SELECT id,client_id,date,title,yearly FROM key_dates WHERE org_id=?'+(scoped?` AND (${soc.length?'client_id IS NULL OR ':''}client_id ${inSoc})`:'')+' ORDER BY date').bind(c.org,...bs).all();
@@ -131,8 +131,8 @@ async function POST(req:Request){
  }
  if(b.action==='editComment'){
   const body=str(b.body);if(!body)return fail('Escribe un comentario.');
-  const cm=await c.db.prepare('SELECT comments.id,comments.author,comments.internal,comments.created_at,posts.client_id,posts.client_changed_at FROM comments JOIN posts ON posts.id=comments.post_id WHERE comments.id=? AND comments.org_id=?').bind(str(b.id,100),c.org).first<any>();
-  if(!cm||!staff&&(!soc.includes(cm.client_id)||cm.internal&&!can('internal_notes')||!(cm.created_at>(cm.client_changed_at??''))))return fail('Comentario no encontrado.',404);
+  const cm=await c.db.prepare('SELECT comments.id,comments.author,comments.internal,comments.created_at,posts.client_id,posts.client_changed_at,posts.status,posts.campaign_id FROM comments JOIN posts ON posts.id=comments.post_id WHERE comments.id=? AND comments.org_id=?').bind(str(b.id,100),c.org).first<any>();
+  if(!cm||!staff&&(!soc.includes(cm.client_id)||cm.internal&&!can('internal_notes')||!(cm.created_at>(cm.client_changed_at??''))||c.role==='client'&&await clientHides(c.db,cm,c.org)))return fail('Comentario no encontrado.',404);
   if(String(cm.author).toLowerCase()!==c.user.email.toLowerCase())return fail('Solo puedes editar tus propios comentarios.',403);
   await c.db.prepare('UPDATE comments SET body=?,edited_at=? WHERE id=? AND org_id=?').bind(body,new Date().toISOString(),cm.id,c.org).run();
   return Response.json({ok:true});

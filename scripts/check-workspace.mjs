@@ -820,3 +820,19 @@ console.log('Passed: pending comments marked as resolved without replying by sta
  identity={userId:'owner',email:'owner@example.com',displayName:'Owner'};
  console.log('Passed: the Lose Studio agency starts empty with its owner and without access to Blau data.');
 }
+// Revisión: el cliente no edita comentarios de publicaciones que ya no ve; borrar una nota inexistente da 404; el nombre del propietario de otra agencia se refleja.
+{
+ const as2=(email)=>{identity={userId:'u-'+email,email,displayName:email};};
+ sql.prepare("INSERT INTO posts(id,org_id,client_id,title,channel,format,date,status,updated_at,client_changed_at) VALUES('rv-post','org_dos','d-cli2','Revisión','Instagram','Imagen','2026-12-01T10:00','En revisión','v1','')").run();
+ as2('cli3@example.com');await post({action:'comment',id:'rv-post',body:'Hola'});
+ const cid=sql.prepare("SELECT id FROM comments WHERE post_id='rv-post'").get().id;
+ await post({action:'editComment',id:cid,body:'Editado'});
+ sql.prepare("UPDATE posts SET status='Borrador' WHERE id='rv-post'").run();
+ await post({action:'editComment',id:cid,body:'Otra vez'},404);
+ assert.equal(sql.prepare('SELECT body FROM comments WHERE id=?').get(cid).body,'Editado','No edita comentarios de una publicación que ya no ve');
+ as2('dueno2@example.com');
+ await post({action:'deleteProjectNote'},404);
+ await post({action:'ownerName',name:'Dueña Final'});assert.equal((await get(200)).ownerName,'Dueña Final','El nombre del propietario se lee de su usuario');
+ identity={userId:'owner',email:'owner@example.com',displayName:'Owner'};
+ console.log('Passed: review fixes (no edits on hidden posts, missing note 404, owner name of other agencies).');
+}
