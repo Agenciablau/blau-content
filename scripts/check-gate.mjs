@@ -1,6 +1,7 @@
 // Puerta de entrada del Worker con y sin Clerk: configuración pública, CSP, páginas sin sesión y acceso con token de Clerk.
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {seat} from './seat.mjs';
 import {readFileSync,readdirSync} from 'node:fs';
 import {build} from 'esbuild';
 import {generateKeyPair,exportJWK,SignJWT} from 'jose';
@@ -9,7 +10,7 @@ const worker=(await import('data:text/javascript;base64,'+Buffer.from(bundle.out
 const sql=new DatabaseSync(':memory:');for(const m of readdirSync('migrations').filter(f=>f.endsWith('.sql')).sort())sql.exec(readFileSync('migrations/'+m,'utf8'));
 class St{constructor(q,a=[]){this.q=q;this.a=a;}bind(...a){return new St(this.q,a);}async first(){return sql.prepare(this.q).get(...this.a)??null;}async all(){return {results:sql.prepare(this.q).all(...this.a)};}async run(){const r=sql.prepare(this.q).run(...this.a);return {meta:{changes:Number(r.changes)}};}}
 const DB={prepare:q=>new St(q),async batch(l){const o=[];for(const s of l)o.push(await s.run());return o;}};
-sql.exec("INSERT INTO workspace(id,owner,email) VALUES(1,'cf-owner','boss@example.com')");
+seat(sql,'boss@example.com','owner');
 const {privateKey,publicKey}=await generateKeyPair('RS256');const jwk={...await exportJWK(publicKey),kid:'k1',alg:'RS256',use:'sig'};
 const issuer='https://blau-test.clerk.accounts.dev';
 const realFetch=globalThis.fetch;globalThis.fetch=async(u,o)=>String(u)===issuer+'/.well-known/jwks.json'?Response.json({keys:[jwk]}):realFetch(u,o);

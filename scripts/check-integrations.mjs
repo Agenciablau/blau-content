@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {seat} from './seat.mjs';
 import {readFileSync,readdirSync} from 'node:fs';
 import {build} from 'esbuild';
 async function module(file){const bundle=await build({entryPoints:[file],bundle:true,write:false,format:'esm',platform:'node',target:'es2022'});return import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));}
@@ -25,9 +26,9 @@ const objects=new Map(),deleted=[];let createCount=0,behavior='success',download
 globalThis.FixedLengthStream=class extends TransformStream{constructor(){super();}};
 const env={DB:db,ASSETS:{},ADMIN_EMAIL:'owner@example.com',BUFFER_API_KEY:'fake-test-key',GOOGLE_CLIENT_ID:'fake-google-client',GOOGLE_CLIENT_SECRET:'fake-test-secret',INTEGRATION_ENCRYPTION_KEY:'ab'.repeat(32),R2_PUBLIC_ORIGIN:'https://media.example.com',MEDIA:{async put(key,stream){objects.set(key,new Uint8Array(await new Response(stream).arrayBuffer()));},async delete(keys){for(const key of Array.isArray(keys)?keys:[keys]){objects.delete(key);deleted.push(key);}}}};
 let user={userId:'owner',email:'owner@example.com',displayName:'Owner'};
-await db.prepare('INSERT INTO workspace(id,owner,email) VALUES(1,?,?)').bind(user.userId,user.email).run();
+seat(sql,user.email,'owner');
 for(const [id,name] of [['a','Cliente A'],['b','Cliente B']])await db.prepare("INSERT INTO clients(id,name,color,notes) VALUES(?,?,'#13dbfb','')").bind(id,name).run();
-await db.prepare("INSERT INTO members(email,role,client_id) VALUES('client@example.com','client','a')").run();
+seat(sql,'client@example.com','client','a');
 const json=data=>Response.json(data);
 globalThis.fetch=async (target,options={})=>{const url=String(target);
  if(url==='https://oauth2.googleapis.com/token'){const params=new URLSearchParams(options.body);return json(params.get('grant_type')==='authorization_code'?{refresh_token:'fake-long-lived-token',scope:'https://www.googleapis.com/auth/drive.readonly'}:{access_token:'fake-access-token'});}
@@ -50,7 +51,7 @@ const callback='https://test.local/api/integrations/drive/callback?code=test-cod
 const stored=await db.prepare('SELECT refresh_token FROM drive_connection').first();assert.ok(!stored.refresh_token.includes('fake-long-lived-token'),'Token must be encrypted');
 await createWorkspaceApi(env,user).POST(new Request('https://test.local/api/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'client',id:'a',name:'Cliente A',color:'#13dbfb',profile:{monthly_goals:{feed:10,stories:25,email:2,linkedin:4}}})})).then(r=>assert.equal(r.status,200));
 assert.equal(JSON.parse((await db.prepare("SELECT profile FROM clients WHERE id='a'").first()).profile).monthly_goals.stories,25);
-await db.prepare("INSERT INTO members(email,role) VALUES('team@example.com','team')").run();
+seat(sql,'team@example.com','team');
 const forbiddenGoals=await createWorkspaceApi(env,{userId:'team',email:'team@example.com',displayName:'Team'}).POST(new Request('https://test.local/api/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'client',id:'a',name:'Cliente A',color:'#13dbfb',profile:{monthly_goals:{feed:99}}})}));assert.equal(forbiddenGoals.status,403);
 await api({action:'bind',client_id:'a',channel_id:'ig-a'});await api({action:'bind',client_id:'b',channel_id:'ig-a'},400);await api({action:'channels'},403,{origin:'https://evil.example.com'});
 {const other=readFileSync('migrations/0028_agencia_lose_studio.sql','utf8').match(/u\.email='([^']+)'/)[1];user={userId:'lose-owner',email:other,displayName:'Otra agencia'};await api({action:'channels'},403);const r=await integrationApi(new Request('https://test.local/api/integrations',{method:'POST',headers:{'Content-Type':'application/json','Origin':'https://test.local'},body:JSON.stringify({action:'channels'})}),env,user);assert.match((await r.json()).error,/no están disponibles para esta agencia/,'Otra agencia no usa Buffer ni Drive de Blau');}
