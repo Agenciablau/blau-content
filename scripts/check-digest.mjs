@@ -54,7 +54,7 @@ const failed=sql.prepare("SELECT * FROM email_digests WHERE slot='team:2026-11-0
 await assert.rejects(sendDigests({...env,BREVO_API_KEY:undefined},new Date('2026-11-04T10:00:00Z'),true),/BREVO_API_KEY/);
 sent.length=0;globalThis.fetch=async(url,init)=>{const b=JSON.parse(init.body);sent.push({to:b.to[0].email,text:b.textContent});return new Response('{}',{status:201});};
 sql.exec(`INSERT INTO comments(id,post_id,author,body,created_at,role,resolved) VALUES('c10','p1','Ana','Comentario de la mañana','2026-11-04T10:30:00.000Z','client',0)`);
-assert.deepEqual(await sendDigests(env,new Date('2026-11-04T11:00:00Z'),true),[{audience:'team',sent:2,error:''},{audience:'client',sent:0,error:''}]);assert.deepEqual(sent.map(s=>s.to).sort(),['owner@example.com','team@example.com']);assert.match(sent[0].text,/Comentario de la mañana/);
+assert.deepEqual(await sendDigests(env,new Date('2026-11-04T11:00:00Z'),true,'org_blau'),[{audience:'team',sent:2,error:''},{audience:'client',sent:0,error:''}]);assert.deepEqual(sent.map(s=>s.to).sort(),['owner@example.com','team@example.com']);assert.match(sent[0].text,/Comentario de la mañana/);
 assert.equal(sql.prepare("SELECT window_from FROM email_digests WHERE slot='team:manual 2026-11-04T11:00:00.000Z'").get().window_from,'2026-11-03T21:00:00.000Z');
 sent.length=0;await sendDigests(env,new Date('2026-11-04T21:00:00Z'));assert.equal(sent.length,0);assert.equal(sql.prepare("SELECT window_from FROM email_digests WHERE slot='team:2026-11-04 22:00'").get().window_from,'2026-11-04T11:00:00.000Z');
 const {clientDigest,teamDigest}=await module('worker/email-digest.ts');
@@ -74,3 +74,21 @@ sql.exec(`UPDATE clients SET profile='{"sections":{"social":false,"projects":tru
 await sendDigests(env,new Date('2031-01-06T09:00:00Z'),true);assert.ok(!noSocial.includes('cliente@a.com'),'Clients without the social section get no post digests');
 sql.exec(`UPDATE clients SET profile='{}' WHERE id='a'`);sql.exec("UPDATE posts SET updated_at='2031-01-06T09:02:00.000Z:v9' WHERE id='p9'");await sendDigests(env,new Date('2031-01-06T09:05:00Z'),true);assert.ok(noSocial.includes('cliente@a.com'),'Clients with the social section get their digest');
 console.log('Passed: clients without the social section receive no post digests. Welcome template per role with escaping, names instead of emails, test send to the owner only, client digests at 10:00 and 16:00 on weekdays only when actionable, Madrid digest slots, once per slot, team and client recipients, client isolation, hidden drafts, client_changed_at, deduplicated change notes, Brevo errors recorded, no send without key, manual sends outside the schedule that continue the same window, and auto-approval warnings for clients and notices for the team.');
+// Cada agencia recibe su propio resumen, con su nombre y solo sus datos.
+{
+ const got=[];globalThis.fetch=async(url,init)=>{const b=JSON.parse(init.body);got.push({to:b.to[0].email,subject:b.subject,text:b.textContent});return new Response('{}',{status:201});};
+ sql.exec("INSERT INTO organizations(id,name,slug,created_at) VALUES('org_dos','Agencia Dos','agencia-dos','2030-01-01')");
+ seat(sql,'duena@dos.com','owner',null,{org:'org_dos'});seat(sql,'equipo@dos.com','team',null,{org:'org_dos'});seat(sql,'cliente@dos.com','client','d1',{org:'org_dos'});
+ sql.exec("INSERT INTO clients(id,org_id,name,color,notes) VALUES('d1','org_dos','Marca de Dos','#000','')");
+ sql.exec("INSERT INTO posts(id,org_id,client_id,title,channel,format,date,status,updated_at,client_changed_at) VALUES('dp1','org_dos','d1','Post de Dos','Instagram','Reel','2032-01-10T10:00','En revisión','2032-01-05T10:00:00.000Z:v1','')");
+ sql.exec("INSERT INTO comments(id,org_id,post_id,author,body,created_at,role) VALUES('dc1','org_dos','dp1','cliente@dos.com','Comentario de Dos','2032-01-05T12:00:00.000Z','client')");
+ await sendDigests(env,new Date('2032-01-05T21:00:00Z'));
+ const dos=got.filter(s=>s.to.endsWith('@dos.com'));
+ assert.deepEqual(dos.map(s=>s.to).sort(),['duena@dos.com','equipo@dos.com'],'El equipo de la agencia 2 recibe su resumen');
+ assert.match(dos[0].subject,/^Agencia Dos · /);assert.match(dos[0].text,/Comentario de Dos/);
+ assert.ok(got.filter(s=>!s.to.endsWith('@dos.com')).every(s=>!/Comentario de Dos/.test(s.text)),'Blau no ve nada de la agencia 2');
+ assert.equal(sql.prepare("SELECT COUNT(*) n FROM email_digests WHERE slot='team:2032-01-05 22:00' AND org_id IN ('org_blau','org_dos')").get().n,2,'Cada agencia guarda su propia franja');
+ sql.exec("UPDATE posts SET updated_at='2032-01-05T22:00:00.000Z:v2' WHERE id='dp1'");got.length=0;await sendDigests(env,new Date('2032-01-06T09:00:00Z'));assert.deepEqual(got.filter(s=>s.to.endsWith('@dos.com')).map(s=>s.to),['cliente@dos.com']);
+ got.length=0;await sendDigests(env,new Date('2032-01-06T11:00:00Z'),true,'org_dos');assert.ok(got.every(s=>s.to.endsWith('@dos.com')),'El envío manual solo toca la agencia que lo pide');
+ console.log('Passed: each agency gets its own digests with its name, data and slots; manual sends stay in the requesting agency.');
+}

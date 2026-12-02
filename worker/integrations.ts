@@ -37,7 +37,7 @@ export async function integrationApi(request:Request,env:Env,user:User):Promise<
  try{
   if(['driveConnect','driveDisconnect','channels','bind','cleanup','digestTest','digestNow'].includes(body.action)&&!owner)return fail('Solo el administrador puede configurar conexiones.',403);
   if(body.action==='digestTest'){await sendDigestTest(env,user.email);return Response.json({sent:user.email});}
-  if(body.action==='digestNow')return Response.json({digest:await sendDigests(env,new Date(),true)});
+  if(body.action==='digestNow')return Response.json({digest:await sendDigests(env,new Date(),true,org)});
   if(body.action==='driveConnect')return Response.json({url:await beginDrive(env,org,user.userId,url.origin)});
   if(body.action==='driveDisconnect'){await db.prepare('DELETE FROM drive_connection WHERE id=1').run();return Response.json({ok:true});}
   if(body.action==='channels')return Response.json({channels:await bufferChannels(env)});

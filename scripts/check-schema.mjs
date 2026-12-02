@@ -95,11 +95,21 @@ console.log('check-schema: ok');
 }
 // 0029: sin espejos; los accesos ya escritos se conservan y members deja de influir.
 {
- apply(acc,files.filter(f=>f>='0028'));
+ apply(acc,files.filter(f=>f>='0028'&&f<'0030'));
  assert.equal(q(acc,"SELECT COUNT(*) n FROM sqlite_master WHERE type='trigger' AND name LIKE '%mirror%'")[0].n,0,'Sin espejos');
  const before=q(acc,"SELECT COUNT(*) n FROM memberships WHERE org_id='org_blau'")[0].n;
  acc.exec("INSERT INTO members(email,role,client_id,name,permissions) VALUES('solo@example.com','team',NULL,'','');DELETE FROM members WHERE email='col@example.com'");
  assert.equal(q(acc,"SELECT COUNT(*) n FROM memberships WHERE org_id='org_blau'")[0].n,before,'members ya no cambia las membresías');
  assert.equal(info('col@example.com').role,'collaborator');
  console.log('Passed: 0029 removes the mirrors, keeps memberships and legacy writes no longer change access.');
+}
+// 0030: las franjas de resúmenes se conservan y pasan a ser únicas por agencia.
+{
+ const db=new DatabaseSync(':memory:');apply(db,files.filter(f=>f<'0030'));
+ db.exec("INSERT INTO email_digests(slot,window_from,window_to,sent,error,created_at) VALUES('team:2030-01-01 10:00','a','b',3,'','c')");
+ apply(db,files.filter(f=>f>='0030'));
+ assert.deepEqual({...q(db,'SELECT org_id,slot,sent FROM email_digests')[0]},{org_id:'org_blau',slot:'team:2030-01-01 10:00',sent:3});
+ db.exec("INSERT INTO email_digests(org_id,slot,window_from,window_to,created_at) VALUES('org_lose','team:2030-01-01 10:00','a','b','c')");
+ assert.throws(()=>db.exec("INSERT INTO email_digests(org_id,slot,window_from,window_to,created_at) VALUES('org_lose','team:2030-01-01 10:00','a','b','c')"));
+ console.log('Passed: 0030 keeps digest slots and makes them unique per agency.');
 }
