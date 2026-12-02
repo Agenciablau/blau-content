@@ -1,4 +1,4 @@
-import {bufferQuery,remotePostFields} from './buffer-api';
+import {bufferQuery,bufferKey,remotePostFields} from './buffer-api';
 import type {Env,User} from './types';
 import {importBackup} from './import-backup';
 import {DEFAULT_ORG,roleOf,membershipOf,ownerOf,peopleOf} from './org';
@@ -244,7 +244,7 @@ async function POST(req:Request){
    let buffer=await c.db.prepare('SELECT state,remote_id,mode FROM buffer_jobs WHERE post_id=? AND org_id=?').bind(existing.id,c.org).first<{state:string;remote_id:string|null;mode:string}>();
    if(buffer&&lockedBufferStates.includes(buffer.state)&&buffer.remote_id){
     try{
-     const remote=await bufferQuery(env,'query($input:PostInput!){post(input:$input){'+remotePostFields+'}}',{input:{id:buffer.remote_id}});
+     const remote=await bufferQuery(await bufferKey(env,c.org),'query($input:PostInput!){post(input:$input){'+remotePostFields+'}}',{input:{id:buffer.remote_id}});
      if(!remote.post)return fail('Buffer no encuentra este envío. Revisa su estado en Integraciones antes de eliminarlo.',409);
      const state=bufferState({...remote.post,schedulingType:remote.post.schedulingType??buffer.mode});
      if(state==='sent'){

@@ -113,3 +113,12 @@ console.log('check-schema: ok');
  assert.throws(()=>db.exec("INSERT INTO email_digests(org_id,slot,window_from,window_to,created_at) VALUES('org_lose','team:2030-01-01 10:00','a','b','c')"));
  console.log('Passed: 0030 keeps digest slots and makes them unique per agency.');
 }
+// 0031: la conexión de Drive de Blau pasa a org_integrations sin descifrarla.
+{
+ const db=new DatabaseSync(':memory:');apply(db,files.filter(f=>f<'0031'));
+ db.exec("INSERT INTO drive_connection(id,refresh_token,connected_at) VALUES(1,'iv.sellado','2030-01-01')");
+ apply(db,files.filter(f=>f>='0031'));
+ assert.deepEqual({...q(db,"SELECT org_id,kind,secret_encrypted,connected_at FROM org_integrations WHERE kind='drive'")[0]},{org_id:'org_blau',kind:'drive',secret_encrypted:'iv.sellado',connected_at:'2030-01-01'});
+ const empty=new DatabaseSync(':memory:');apply(empty,files);assert.equal(q(empty,'SELECT COUNT(*) n FROM org_integrations')[0].n,0,'Sin Drive previo no se crea nada');
+ console.log('Passed: 0031 moves the Blau Drive connection into org_integrations.');
+}
