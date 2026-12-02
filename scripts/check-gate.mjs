@@ -33,7 +33,7 @@ assert.equal((await get(clerk,'/auth/logout')).status,401,'Las rutas /auth no se
 // CSP
 const csp=r=>r.headers.get('Content-Security-Policy');
 assert.ok(!csp(await get(access,'/api/public-config')).includes('clerk'),'Sin Clerk la política no cambia');assert.ok(!csp(await get(access,'/')).includes('challenges.cloudflare.com'));
-const policy=csp(await get(clerk,'/'));assert.ok(policy.includes("script-src 'self' "+issuer+' https://challenges.cloudflare.com')&&policy.includes("connect-src 'self' "+issuer)&&policy.includes('https://img.clerk.com')&&policy.includes("frame-ancestors 'none'")&&policy.includes("default-src 'self'"));
+const policy=csp(await get(clerk,'/'));assert.ok(policy.includes("script-src 'self' "+issuer+' https://challenges.cloudflare.com https://cdn.protect.clerk.com')&&policy.includes("connect-src 'self' "+issuer)&&policy.includes('https://img.clerk.com')&&policy.includes("frame-ancestors 'none'")&&policy.includes("default-src 'self'"));
 // Con token de Clerk
 r=await get(clerk,'/api/workspace',{Authorization:'Bearer '+await token()});assert.equal(r.status,200,await r.clone().text());assert.equal((await r.json()).role,'owner','El propietario entra con Clerk por su correo');
 r=await get(clerk,'/api/workspace',{Authorization:'Bearer '+await token('otro@example.com')});assert.equal(r.status,403,'Quien no tiene acceso en la app no entra aunque tenga cuenta de Clerk');
