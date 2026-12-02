@@ -3,7 +3,7 @@ import {esES} from '@clerk/localizations';
 import {useEffect,useState,type ReactNode} from 'react';
 import {installAuth} from './session';
 const brand={variables:{colorPrimary:'#003680',borderRadius:'12px'}};
-function Frame({children}:{children:ReactNode}){return <div className="loading"><img className="loading-logo" src="/blau-content-logo.png" alt="Blau Content" width="978" height="727"/>{children}</div>;}
+function Frame({children}:{children:ReactNode}){return <div className="loading"><img className="loading-logo" style={{width:112}} src="/blau-logo.png" alt="Blau" width="360" height="160"/>{children}</div>;}
 function Gate({children}:{children:ReactNode}){
  const {isLoaded,isSignedIn,getToken,signOut}=useAuth();
  const [mode,setMode]=useState<'checking'|'app'|'signin'>('checking');
