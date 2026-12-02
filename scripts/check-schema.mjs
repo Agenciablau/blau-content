@@ -15,7 +15,7 @@ INSERT INTO members(email,role,client_id,name,permissions) VALUES('cli@example.c
 INSERT INTO posts(id,client_id,title,channel,format,date,status,updated_at) VALUES('p1','c1','t','Instagram','Reel','2026-01-01','Borrador','x');
 INSERT INTO week_notes(week,focus,note,updated_at) VALUES('2030-03-04','["a"]','nota','x');
 INSERT INTO week_hidden(kind,ref_id,created_at) VALUES('task','t1','x');`);
-apply(old,files.filter(f=>f>='0025'));
+apply(old,files.filter(f=>f>='0025'&&f<'0028'));
 assert.equal(q(old,'SELECT org_id FROM posts')[0].org_id,'org_blau','Los datos existentes pasan a la agencia de Blau');
 assert.equal(q(old,'SELECT COUNT(*) n FROM members')[0].n,1,'Las tablas antiguas siguen intactas');
 assert.deepEqual({...q(old,'SELECT org_id,week,focus,note FROM week_notes')[0]},{org_id:'org_blau',week:'2030-03-04',focus:'["a"]',note:'nota'},'La reconstrucción de week_notes conserva los datos');
@@ -31,7 +31,7 @@ INSERT INTO workspace VALUES(1,'o','Owner@Example.com','Owner');
 INSERT INTO members(email,role,client_id,name,permissions) VALUES('owner@example.com','client','c1','Owner','');
 INSERT INTO members(email,role,client_id,name,permissions) VALUES('team@example.com','team',NULL,'T',''),('cli@example.com','client','c1','C',''),('col@example.com','collaborator','c1','Col','["posts_edit"]');
 INSERT INTO member_clients VALUES('col@example.com','c2');`);
-apply(acc,files.filter(f=>f>='0025'));
+apply(acc,files.filter(f=>f>='0025'&&f<'0028'));
 const info=e=>({...q(acc,'SELECT m.scope,m.role,m.client_id,m.permissions FROM memberships m JOIN users u ON u.id=m.user_id WHERE u.email=? AND m.org_id=?',e,'org_blau')[0]});
 assert.equal(q(acc,'SELECT COUNT(*) n FROM organizations')[0].n,1);assert.equal(q(acc,'SELECT COUNT(*) n FROM roles')[0].n,9);
 assert.deepEqual(info('owner@example.com'),{scope:'agency',role:'owner',client_id:null,permissions:''},'El propietario del espacio es owner aunque figure como cliente en members');
@@ -86,3 +86,10 @@ for(const {name} of q(db,"SELECT name FROM sqlite_master WHERE type='table' AND 
  assert.ok(cols.includes('org_id'),`La tabla ${name} no tiene org_id`);
 }
 console.log('check-schema: ok');
+// 0028: Lose Studio nace con su propietario y sin tocar la agencia de Blau.
+{
+ const db=new DatabaseSync(':memory:');apply(db,files);
+ assert.equal(q(db,"SELECT COUNT(*) n FROM memberships WHERE org_id='org_lose' AND role='owner'")[0].n,1);
+ assert.equal(q(db,"SELECT COUNT(*) n FROM memberships WHERE org_id='org_blau'")[0].n,0);
+ console.log('Passed: 0028 creates the Lose Studio agency with one owner and leaves Blau untouched.');
+}
