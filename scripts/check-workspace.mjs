@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 const sql=new DatabaseSync(':memory:');
-for(const migration of ['0000_next_whirlwind.sql','0001_lively_slapstick.sql','0002_client_profiles.sql','0003_buffer_integration.sql','0004_comment_inbox.sql','0005_post_client_changes.sql','0006_email_digests.sql','0007_member_names.sql','0008_key_dates_internal_notes.sql','0009_reel_buffer_music.sql','0010_buffer_linkedin.sql','0011_projects.sql','0012_comment_edits.sql','0013_member_clients.sql','0014_collaborator_permissions.sql','0015_project_notes.sql','0016_project_note_views.sql','0017_project_note_visible.sql','0018_week_planner_monthly_projects.sql','0019_week_hidden.sql','0020_labs.sql','0021_labs_ideas.sql','0022_post_material.sql','0023_reel_cover_offset.sql','0024_post_no_buffer.sql','0025_multiagencia_estructura.sql','0026_semana_clave_por_agencia.sql','0027_multiagencia_datos_y_espejo.sql'])sql.exec(readFileSync('migrations/'+migration,'utf8'));
+for(const migration of ['0000_next_whirlwind.sql','0001_lively_slapstick.sql','0002_client_profiles.sql','0003_buffer_integration.sql','0004_comment_inbox.sql','0005_post_client_changes.sql','0006_email_digests.sql','0007_member_names.sql','0008_key_dates_internal_notes.sql','0009_reel_buffer_music.sql','0010_buffer_linkedin.sql','0011_projects.sql','0012_comment_edits.sql','0013_member_clients.sql','0014_collaborator_permissions.sql','0015_project_notes.sql','0016_project_note_views.sql','0017_project_note_visible.sql','0018_week_planner_monthly_projects.sql','0019_week_hidden.sql','0020_labs.sql','0021_labs_ideas.sql','0022_post_material.sql','0023_reel_cover_offset.sql','0024_post_no_buffer.sql','0025_multiagencia_estructura.sql','0026_semana_clave_por_agencia.sql','0027_multiagencia_datos_y_espejo.sql','0028_agencia_lose_studio.sql'])sql.exec(readFileSync('migrations/'+migration,'utf8'));
 class Statement{
  constructor(q,args=[]){this.q=q;this.args=args;}
  bind(...args){return new Statement(this.q,args);}
@@ -810,4 +810,13 @@ console.log('Passed: pending comments marked as resolved without replying by sta
  as2('desconocido@example.com');await get(403);
  identity={userId:'owner',email:'owner@example.com',displayName:'Owner'};d=await get(200);assert.ok(!d.clients.some(x=>x.name==='Marca Dos'),'Blau no ve la agencia 2');assert.ok(!d.members.some(x=>x.email==='dueno2@example.com'));
  console.log('Passed: agency resolved from memberships (own data and accesses only, access management and client deletion by memberships, export scoped, Blau first when in both).');
+}
+// Migración 0028: la agencia «Lose Studio» nace con su propietario y vacía.
+{
+ const ownerEmail=readFileSync('migrations/0028_agencia_lose_studio.sql','utf8').match(/u\.email='([^']+)'/)[1];
+ identity={userId:'u-lose',email:ownerEmail,displayName:'Propietario'};
+ const d=await get(200);assert.equal(d.role,'owner');assert.equal(d.needsSetup,false);assert.deepEqual(d.clients,[]);assert.deepEqual(d.posts,[]);assert.ok(!d.members.some(x=>x.email==='owner@example.com'),'No ve los accesos de Blau');
+ assert.equal(sql.prepare("SELECT COUNT(*) n FROM memberships WHERE org_id='org_lose'").get().n,1);
+ identity={userId:'owner',email:'owner@example.com',displayName:'Owner'};
+ console.log('Passed: the Lose Studio agency starts empty with its owner and without access to Blau data.');
 }
