@@ -31,6 +31,7 @@ r=await get(clerk,'/');assert.equal(r.status,200);assert.ok((await r.text()).inc
 assert.equal((await get(clerk,'/api/workspace')).status,401,'Los datos siguen exigiendo sesión');assert.equal((await get(clerk,'/api/integrations')).status,401);
 assert.equal((await worker.fetch(new Request('https://content.getblau.com/api/workspace',{method:'POST',body:'{}'}),clerk)).status,401);
 assert.equal((await get(clerk,'/auth/logout')).status,401,'Las rutas /auth no se sirven sin sesión');
+r=await get(clerk,'/api/integrations/drive/callback?state=abc&code=xyz&scope=s&evil=1');assert.equal(r.status,303,'Google vuelve sin sesión de Clerk');assert.equal(r.headers.get('Location'),'https://content.getblau.com/#drive-callback?state=abc&code=xyz','Se pasa a la app solo state y code, en el fragmento');
 // CSP
 const csp=r=>r.headers.get('Content-Security-Policy');
 assert.ok(!csp(await get(access,'/api/public-config')).includes('clerk'),'Sin Clerk la política no cambia');assert.ok(!csp(await get(access,'/')).includes('challenges.cloudflare.com'));

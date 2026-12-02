@@ -17,10 +17,6 @@ export async function integrationApi(request:Request,env:Env,user:User):Promise<
  const ms=await membershipOf(db,user.email),org:string=ms?.org_id??DEFAULT_ORG,owner=ms?.role==='owner',staff=owner||ms?.role==='team';
  if(!ms||!staff)return fail('Solo el equipo puede utilizar esta integración.',403);
  if(url.searchParams.has('preview'))return fail('La vista de cliente no permite utilizar Buffer.',403);
- if(request.method==='GET'&&url.pathname==='/api/integrations/drive/callback'){
-  if(!owner)return fail('Solo el administrador puede conectar Drive.',403);
-  try{await finishDrive(env,org,user.userId,url);return Response.redirect(url.origin+'/?integrations=drive-connected',303);}catch(e){return fail(e instanceof Error?e.message:'No se pudo conectar Drive.');}
- }
  if(request.method==='GET'&&url.searchParams.has('post_id')){
   const post=await db.prepare('SELECT client_id,channel FROM posts WHERE id=? AND org_id=?').bind(url.searchParams.get('post_id'),org).first<any>();if(!post)return fail('Publicación no encontrada.',404);
   const binding=await db.prepare('SELECT channel_name FROM buffer_bindings WHERE client_id=? AND service=? AND org_id=?').bind(post.client_id,serviceOf(post.channel),org).first<any>();const drive=await driveRow(db,org);
@@ -36,10 +32,11 @@ export async function integrationApi(request:Request,env:Env,user:User):Promise<
  let body:any;try{body=await request.json();}catch{return fail('Datos no válidos.');}
  if(!body||typeof body!=='object')return fail('Datos no válidos.');
  try{
-  if(['driveConnect','driveDisconnect','bufferConnect','bufferDisconnect','channels','bind','cleanup','digestTest','digestNow'].includes(body.action)&&!owner)return fail('Solo el administrador puede configurar conexiones.',403);
+  if(['driveConnect','driveFinish','driveDisconnect','bufferConnect','bufferDisconnect','channels','bind','cleanup','digestTest','digestNow'].includes(body.action)&&!owner)return fail('Solo el administrador puede configurar conexiones.',403);
   if(body.action==='digestTest'){await sendDigestTest(env,user.email);return Response.json({sent:user.email});}
   if(body.action==='digestNow')return Response.json({digest:await sendDigests(env,new Date(),true,org)});
   if(body.action==='driveConnect')return Response.json({url:await beginDrive(env,org,user.userId,url.origin)});
+  if(body.action==='driveFinish'){const p=new URLSearchParams();for(const k of ['state','code','error'])if(typeof body[k]==='string')p.set(k,body[k].slice(0,2000));await finishDrive(env,org,user.userId,new URL(url.origin+'/api/integrations/drive/callback?'+p));return Response.json({ok:true});}
   if(body.action==='driveDisconnect'){await db.prepare("DELETE FROM org_integrations WHERE org_id=? AND kind='drive'").bind(org).run();return Response.json({ok:true});}
   if(body.action==='bufferConnect'){
    const key=typeof body.key==='string'?body.key.trim():'';if(key.length<10||key.length>500||/\s/.test(key))return fail('Pega la clave de acceso de Buffer.');
