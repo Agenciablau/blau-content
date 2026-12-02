@@ -1,4 +1,5 @@
 -- Paso 1 del esquema multiagencia (solo añade; no cambia ni borra nada existente).
+-- memberships y membership_clients no declaran clave foránea a clients: el Worker actual borra marcas sin conocer estas tablas y la clave lo bloquearía.
 -- Los datos actuales pasan a la agencia 'org_blau' mediante el valor por defecto.
 CREATE TABLE organizations (id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'trial', settings TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL, deleted_at TEXT);
 CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT '', avatar_url TEXT NOT NULL DEFAULT '', locale TEXT NOT NULL DEFAULT 'es', created_at TEXT NOT NULL, last_login_at TEXT, disabled_at TEXT);
@@ -6,10 +7,10 @@ CREATE TABLE auth_identities (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFEREN
 CREATE INDEX auth_identities_user ON auth_identities(user_id);
 CREATE TABLE roles (scope TEXT NOT NULL, role TEXT NOT NULL, label TEXT NOT NULL, permissions TEXT NOT NULL DEFAULT '[]', PRIMARY KEY (scope, role));
 CREATE TABLE platform_members (user_id TEXT PRIMARY KEY REFERENCES users(id), role TEXT NOT NULL, created_at TEXT NOT NULL);
-CREATE TABLE memberships (id TEXT PRIMARY KEY, org_id TEXT NOT NULL REFERENCES organizations(id), user_id TEXT NOT NULL REFERENCES users(id), scope TEXT NOT NULL CHECK (scope IN ('agency','client')), role TEXT NOT NULL, client_id TEXT REFERENCES clients(id), permissions TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL, deleted_at TEXT, UNIQUE (org_id, user_id), CHECK (scope <> 'client' OR client_id IS NOT NULL));
+CREATE TABLE memberships (id TEXT PRIMARY KEY, org_id TEXT NOT NULL REFERENCES organizations(id), user_id TEXT NOT NULL REFERENCES users(id), scope TEXT NOT NULL CHECK (scope IN ('agency','client')), role TEXT NOT NULL, client_id TEXT, permissions TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL, deleted_at TEXT, UNIQUE (org_id, user_id), CHECK (scope <> 'client' OR client_id IS NOT NULL));
 CREATE INDEX memberships_user ON memberships(user_id);
 CREATE INDEX memberships_org ON memberships(org_id, scope, role);
-CREATE TABLE membership_clients (membership_id TEXT NOT NULL REFERENCES memberships(id), client_id TEXT NOT NULL REFERENCES clients(id), PRIMARY KEY (membership_id, client_id));
+CREATE TABLE membership_clients (membership_id TEXT NOT NULL REFERENCES memberships(id), client_id TEXT NOT NULL, PRIMARY KEY (membership_id, client_id));
 CREATE INDEX membership_clients_client ON membership_clients(client_id);
 CREATE TABLE invitations (id TEXT PRIMARY KEY, org_id TEXT NOT NULL REFERENCES organizations(id), email TEXT NOT NULL, scope TEXT NOT NULL, role TEXT NOT NULL, client_id TEXT, permissions TEXT NOT NULL DEFAULT '', token_hash TEXT NOT NULL UNIQUE, invited_by TEXT, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, accepted_at TEXT, revoked_at TEXT);
 CREATE INDEX invitations_org ON invitations(org_id, email);

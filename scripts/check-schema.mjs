@@ -24,6 +24,10 @@ assert.equal(q(old,'SELECT COUNT(*) n FROM membership_clients')[0].n,1,'Las marc
 assert.equal(q(old,'SELECT org_id FROM posts')[0].org_id,'org_blau','Los datos existentes pasan a la agencia de Blau');
 assert.equal(q(old,'SELECT COUNT(*) n FROM members')[0].n,4,'Las tablas antiguas siguen intactas');
 
+// Borrar una marca (como hace el Worker actual) no debe fallar por las membresías nuevas.
+old.exec("DELETE FROM members WHERE client_id='c1'; DELETE FROM member_clients WHERE client_id='c1'; DELETE FROM posts WHERE client_id='c1'; DELETE FROM clients WHERE id='c1'");
+assert.equal(q(old,"SELECT COUNT(*) n FROM clients WHERE id='c1'")[0].n,0,'Se puede borrar una marca con membresías');
+
 // 2. Restricciones del esquema nuevo.
 const db=new DatabaseSync(':memory:');apply(db,files);
 db.exec(`INSERT INTO organizations(id,name,slug,created_at) VALUES('o1','A','a','x'),('o2','B','b','x');
