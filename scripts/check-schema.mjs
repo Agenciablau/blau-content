@@ -3,30 +3,22 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 const files=readdirSync('migrations').filter(f=>f.endsWith('.sql')).sort();
 const upto=(n)=>files.filter(f=>f<n);
+const q=(db,s,...a)=>db.prepare(s).all(...a);
 const apply=(db,list)=>{for(const f of list)db.exec(readFileSync('migrations/'+f,'utf8'));};
 
-// 1. Migración con datos existentes: accesos actuales -> usuarios y membresías.
+// 1. La estructura nueva no toca los datos existentes: todo pasa a la agencia de Blau y las tablas antiguas siguen igual.
 const old=new DatabaseSync(':memory:');apply(old,upto('0025'));
-old.exec(`INSERT INTO clients(id,name,color) VALUES('c1','A','#fff'),('c2','B','#000');
-INSERT INTO workspace VALUES(1,'o','Owner@Example.com','Owner');
-INSERT INTO members(email,role,client_id,name,permissions) VALUES('owner@example.com','owner',NULL,'Owner',''),('Team@example.com','team',NULL,'T',''),('cli@example.com','client','c1','C',''),('col@example.com','collaborator','c1','Co','["x"]');
-INSERT INTO member_clients VALUES('col@example.com','c2');
+
+old.exec(`INSERT INTO clients(id,name,color) VALUES('c1','A','#fff');
+INSERT INTO workspace VALUES(1,'o','owner@example.com','Owner');
+INSERT INTO members(email,role,client_id,name,permissions) VALUES('cli@example.com','client','c1','C','');
 INSERT INTO posts(id,client_id,title,channel,format,date,status,updated_at) VALUES('p1','c1','t','Instagram','Reel','2026-01-01','Borrador','x');`);
 apply(old,files.filter(f=>f>='0025'));
-const q=(db,s,...a)=>db.prepare(s).all(...a);
-assert.equal(q(old,'SELECT * FROM organizations').length,1);
-const role=(e)=>q(old,'SELECT m.scope,m.role,m.client_id FROM memberships m JOIN users u ON u.id=m.user_id WHERE u.email=?',e)[0];
-assert.deepEqual({...role('owner@example.com')},{scope:'agency',role:'owner',client_id:null},'El propietario del espacio es owner');
-assert.equal(role('team@example.com').role,'team','Los correos se guardan en minúsculas');
-assert.deepEqual({...role('cli@example.com')},{scope:'client',role:'client_approver',client_id:'c1'});
-assert.equal(role('col@example.com').role,'collaborator');
-assert.equal(q(old,'SELECT COUNT(*) n FROM membership_clients')[0].n,1,'Las marcas extra del colaborador se copian');
 assert.equal(q(old,'SELECT org_id FROM posts')[0].org_id,'org_blau','Los datos existentes pasan a la agencia de Blau');
-assert.equal(q(old,'SELECT COUNT(*) n FROM members')[0].n,4,'Las tablas antiguas siguen intactas');
-
-// Borrar una marca (como hace el Worker actual) no debe fallar por las membresías nuevas.
-old.exec("DELETE FROM members WHERE client_id='c1'; DELETE FROM member_clients WHERE client_id='c1'; DELETE FROM posts WHERE client_id='c1'; DELETE FROM clients WHERE id='c1'");
-assert.equal(q(old,"SELECT COUNT(*) n FROM clients WHERE id='c1'")[0].n,0,'Se puede borrar una marca con membresías');
+assert.equal(q(old,'SELECT COUNT(*) n FROM members')[0].n,1,'Las tablas antiguas siguen intactas');
+// Borrar una marca (como hace el Worker actual) no debe fallar por las tablas nuevas.
+old.exec("DELETE FROM members WHERE client_id='c1'; DELETE FROM posts WHERE client_id='c1'; DELETE FROM clients WHERE id='c1'");
+assert.equal(q(old,"SELECT COUNT(*) n FROM clients WHERE id='c1'")[0].n,0,'Se puede borrar una marca');
 
 // 2. Restricciones del esquema nuevo.
 const db=new DatabaseSync(':memory:');apply(db,files);
