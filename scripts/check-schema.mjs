@@ -24,6 +24,46 @@ assert.deepEqual({...q(old,'SELECT org_id,kind,ref_id FROM week_hidden')[0]},{or
 old.exec("DELETE FROM members WHERE client_id='c1'; DELETE FROM posts WHERE client_id='c1'; DELETE FROM clients WHERE id='c1'");
 assert.equal(q(old,"SELECT COUNT(*) n FROM clients WHERE id='c1'")[0].n,0,'Se puede borrar una marca');
 
+// 1b. Datos iniciales: los accesos actuales pasan a usuarios y membresías, y los cambios posteriores se reflejan solos.
+const acc=new DatabaseSync(':memory:');apply(acc,upto('0025'));
+acc.exec(`INSERT INTO clients(id,name,color) VALUES('c1','A','#fff'),('c2','B','#000');
+INSERT INTO workspace VALUES(1,'o','Owner@Example.com','Owner');
+INSERT INTO members(email,role,client_id,name,permissions) VALUES('owner@example.com','client','c1','Owner','');
+INSERT INTO members(email,role,client_id,name,permissions) VALUES('team@example.com','team',NULL,'T',''),('cli@example.com','client','c1','C',''),('col@example.com','collaborator','c1','Col','["posts_edit"]');
+INSERT INTO member_clients VALUES('col@example.com','c2');`);
+apply(acc,files.filter(f=>f>='0025'));
+const info=e=>({...q(acc,'SELECT m.scope,m.role,m.client_id,m.permissions FROM memberships m JOIN users u ON u.id=m.user_id WHERE u.email=? AND m.org_id=?',e,'org_blau')[0]});
+assert.equal(q(acc,'SELECT COUNT(*) n FROM organizations')[0].n,1);assert.equal(q(acc,'SELECT COUNT(*) n FROM roles')[0].n,9);
+assert.deepEqual(info('owner@example.com'),{scope:'agency',role:'owner',client_id:null,permissions:''},'El propietario del espacio es owner aunque figure como cliente en members');
+assert.equal(info('team@example.com').role,'team','Correos en minúsculas');
+assert.deepEqual(info('cli@example.com'),{scope:'client',role:'client_approver',client_id:'c1',permissions:''});
+assert.deepEqual(info('col@example.com'),{scope:'agency',role:'collaborator',client_id:'c1',permissions:'["posts_edit"]'});
+const extra=e=>q(acc,'SELECT mc.client_id FROM membership_clients mc JOIN memberships m ON m.id=mc.membership_id JOIN users u ON u.id=m.user_id WHERE u.email=? ORDER BY 1',e).map(r=>r.client_id);
+assert.deepEqual(extra('col@example.com'),['c2'],'Las marcas extra del colaborador se copian');
+assert.equal(q(acc,"SELECT name FROM users WHERE email='owner@example.com'")[0].name,'Owner');
+// Lo que el Worker actual escribe después se refleja en las tablas nuevas.
+acc.exec(`INSERT INTO member_clients VALUES('col@example.com','c1');
+INSERT INTO members(email,role,client_id,name,permissions) VALUES('new@example.com','team',NULL,'Nueva','');
+INSERT INTO members(email,role,client_id,name,permissions) VALUES('late@example.com','collaborator','c2','','');
+INSERT INTO member_clients VALUES('late@example.com','c1');
+INSERT INTO member_clients VALUES('ghost@example.com','c1');`);
+assert.equal(info('new@example.com').role,'team');assert.deepEqual(extra('col@example.com'),['c1','c2']);assert.deepEqual(extra('late@example.com'),['c1']);
+acc.exec("UPDATE members SET role='client',client_id='c2' WHERE email='new@example.com'");assert.deepEqual(info('new@example.com'),{scope:'client',role:'client_approver',client_id:'c2',permissions:''});
+acc.exec("UPDATE members SET permissions='[\"tasks_edit\"]' WHERE email='col@example.com'");assert.equal(info('col@example.com').permissions,'["tasks_edit"]');
+acc.exec("DELETE FROM member_clients WHERE email='col@example.com' AND client_id='c1'");assert.deepEqual(extra('col@example.com'),['c2']);
+acc.exec("DELETE FROM member_clients WHERE client_id='c2';DELETE FROM members WHERE email IN ('cli@example.com','new@example.com')");
+assert.equal(q(acc,"SELECT COUNT(*) n FROM memberships m JOIN users u ON u.id=m.user_id WHERE u.email IN ('cli@example.com','new@example.com')")[0].n,0,'Al quitar un acceso desaparece su membresía');
+acc.exec("DELETE FROM members WHERE email='owner@example.com'");assert.equal(info('owner@example.com').role,'owner','El propietario no pierde su membresía al salir de members');
+acc.exec("UPDATE workspace SET owner_name='Nuevo nombre'");assert.equal(q(acc,"SELECT name FROM users WHERE email='owner@example.com'")[0].name,'Nuevo nombre');
+acc.exec("INSERT INTO members(email,role,client_id,name,permissions) VALUES('x@example.com','client',NULL,'','')");assert.equal(q(acc,"SELECT COUNT(*) n FROM users WHERE email='x@example.com'")[0].n,1,'Datos incompletos no rompen la escritura del Worker');
+// Las sentencias del Worker (upsert, INSERT OR IGNORE) con un usuario que ya existe de antes no deben fallar.
+acc.exec("INSERT INTO members(email,role,client_id,name,permissions) VALUES('cli@example.com','client','c1','C','') ON CONFLICT(email) DO UPDATE SET role=excluded.role,client_id=excluded.client_id");
+acc.exec("INSERT INTO members(email,role,client_id,name,permissions) VALUES('cli@example.com','team',NULL,'C','') ON CONFLICT(email) DO UPDATE SET role=excluded.role,client_id=excluded.client_id");assert.equal(info('cli@example.com').role,'team');
+acc.exec("INSERT OR IGNORE INTO member_clients(email,client_id) VALUES('col@example.com','c2')");acc.exec("INSERT OR IGNORE INTO member_clients(email,client_id) VALUES('col@example.com','c2')");assert.deepEqual(extra('col@example.com'),['c2']);
+// Un espacio recién creado (sin datos previos) también refleja al propietario.
+const fresh=new DatabaseSync(':memory:');apply(fresh,files);fresh.exec("INSERT OR IGNORE INTO workspace(id,owner,email) VALUES(1,'o','boss@example.com')");
+assert.equal(q(fresh,"SELECT m.role FROM memberships m JOIN users u ON u.id=m.user_id WHERE u.email='boss@example.com'")[0].role,'owner');
+
 // 2. Restricciones del esquema nuevo.
 const db=new DatabaseSync(':memory:');apply(db,files);
 db.exec(`INSERT INTO organizations(id,name,slug,created_at) VALUES('o1','A','a','x'),('o2','B','b','x');
