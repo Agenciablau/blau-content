@@ -65,23 +65,26 @@ export async function send(env:Env,to:string,subject:string,body:{html:string;te
  if(!r.ok){let m='';try{m=String(((await r.json()) as any)?.message??'').slice(0,200);}catch{}throw new Error(`Brevo ${r.status}${m?': '+m:''}`);}
 }
 export type DigestResult={audience:'team'|'client';sent:number;error:string};
-export async function sendDigests(env:Env,now=new Date(),manual=false):Promise<DigestResult[]>{
+export async function sendDigests(env:Env,now=new Date(),manual=false,only?:string):Promise<DigestResult[]>{
  const db=env.DB,results:DigestResult[]=[];if(!db||!env.BREVO_API_KEY||!env.EMAIL_FROM){if(manual)throw new Error('Configura BREVO_API_KEY y EMAIL_FROM en Cloudflare.');return results;}
  const {hour,slot,weekend}=madridSlot(now),due=(['team','client'] as const).filter(a=>manual||schedule[a].includes(hour)&&!(a==='client'&&weekend));if(!due.length)return results;
- const org=DEFAULT_ORG,o=await ownerOf(db,org);if(!o)return results;const w={email:o.email as string,owner_name:(o.name??'') as string};
+ const orgs=only?[{id:only,name:(await db.prepare('SELECT name FROM organizations WHERE id=?').bind(only).first<any>())?.name??''}]:((await db.prepare('/*sistema*/SELECT id,name FROM organizations WHERE deleted_at IS NULL ORDER BY created_at,id').all<any>()).results??[]);
+ for(const {id:org,name:brand} of orgs){
+ const o=await ownerOf(db,org);if(!o)continue;const w={email:o.email as string,owner_name:(o.name??'') as string};
  const link=env.APP_ORIGIN??'',to=now.toISOString();
  for(const audience of due){
   const key=audience+':'+(manual?'manual '+to:slot),last=await db.prepare('SELECT window_to FROM email_digests WHERE org_id=? AND slot LIKE ? ORDER BY window_to DESC LIMIT 1').bind(org,audience+':%').first<any>();
   const from=last?.window_to??new Date(now.getTime()-12*3600e3).toISOString();
-  const claim=await db.prepare('INSERT INTO email_digests(slot,window_from,window_to,created_at,org_id) VALUES(?,?,?,?,?) ON CONFLICT(slot) DO NOTHING').bind(key,from,to,to,org).run();if(!claim.meta.changes)continue;
+  const claim=await db.prepare('INSERT INTO email_digests(slot,window_from,window_to,created_at,org_id) VALUES(?,?,?,?,?) ON CONFLICT(org_id,slot) DO NOTHING').bind(key,from,to,to,org).run();if(!claim.meta.changes)continue;
   const [[clients,posts,comments,reviews],members]=await Promise.all([Promise.all(['SELECT id,name,color,profile FROM clients WHERE org_id=? AND archived=0 ORDER BY name','SELECT id,client_id,title,channel,format,date,status,updated_at,client_changed_at FROM posts WHERE org_id=?','SELECT post_id,author,body,created_at,role FROM comments WHERE org_id=? AND internal=0 AND created_at>? AND created_at<=?','SELECT post_id,actor,role,decision,created_at FROM reviews WHERE org_id=?'].map((q,i)=>(i===2?db.prepare(q).bind(org,from,to):db.prepare(q).bind(org)).all<any>().then(r=>r.results))),peopleOf(db,org).then(r=>r.filter((m:any)=>m.status==='active'))]);
   const names=new Map<string,string>(members.filter((m:any)=>m.name).map((m:any)=>[m.email,m.name]));if(w.owner_name)names.set(w.email,w.owner_name);const named=(v:string)=>names.get(String(v??'').toLowerCase())||v;
   for(const m of comments)m.author=named(m.author);for(const r of reviews)r.actor=named(r.actor);
   const errors:string[]=[];let sent=0;
-  const out=async(email:string,groups:Group[])=>{const body=renderDigest(groups,audience,hour,link);try{await send(env,email,`Blau · ${body.summary.charAt(0).toUpperCase()+body.summary.slice(1)}`,body);sent++;}catch(e){errors.push(email+': '+(e instanceof Error?e.message:'error'));}};
+  const out=async(email:string,groups:Group[])=>{const body=renderDigest(groups,audience,hour,link);try{await send(env,email,`${org===DEFAULT_ORG||!brand?'Blau':brand} · ${body.summary.charAt(0).toUpperCase()+body.summary.slice(1)}`,body);sent++;}catch(e){errors.push(email+': '+(e instanceof Error?e.message:'error'));}};
   if(audience==='team'){const groups=teamDigest(clients,posts,comments,reviews,from,to);if(groups.length)for(const email of [...new Set([w.email,...members.filter((m:any)=>m.role==='team').map((m:any)=>m.email)].map((e:string)=>e.toLowerCase()))])await out(email,groups);}
   else for(const c of clients.filter((c:any)=>readClientProfile(c.profile).sections.social)){const groups=clientDigest(c,posts,comments,reviews,from,to);if(groups.some(g=>g.sections.some(s=>s.kind==='pending'||s.kind==='replies')))for(const m of members.filter((m:any)=>m.role==='client'&&m.client_id===c.id))await out(m.email,groups);}
   await db.prepare('UPDATE email_digests SET sent=?,error=? WHERE slot=? AND org_id=?').bind(sent,errors.join('; ').slice(0,2000),key,org).run();results.push({audience,sent,error:errors.join('; ').slice(0,2000)});
+ }
  }
  return results;
 }
