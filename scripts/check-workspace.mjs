@@ -739,3 +739,22 @@ console.log('Passed: pending comments marked as resolved without replying by sta
  sql.exec("DELETE FROM buffer_jobs WHERE post_id='x-post';DELETE FROM reviews WHERE id='x-review';DELETE FROM comments WHERE id='x-comment';DELETE FROM key_dates WHERE id='x-date';DELETE FROM posts WHERE id='x-post';DELETE FROM week_plan WHERE id='x-card';DELETE FROM week_notes WHERE week='2031-01-06';DELETE FROM week_hidden WHERE ref_id='x-task';DELETE FROM campaign_moments WHERE id='x-moment';DELETE FROM campaigns WHERE id='x-camp';DELETE FROM project_note_views WHERE id='x-nview';DELETE FROM project_notes WHERE id='x-note';DELETE FROM project_reviews WHERE id='x-preview';DELETE FROM project_comments WHERE id='x-pcomment';DELETE FROM project_tasks WHERE id='x-task';DELETE FROM projects WHERE id='x-proj';DELETE FROM clients WHERE id='x-client'");
  console.log('Passed: data from another agency is invisible and untouchable from this one (lists, export, edit, comment, review, delete, reassign, key dates, projects, tasks, task comments and reviews, and project notes).');
 }
+// Paso 2f (2/2) A: los permisos se leen de memberships (con respaldo en members si el espejo no copió a alguien).
+{
+ identity={userId:'owner',email:'owner@example.com',displayName:'Owner'};
+ const row=sql.prepare("SELECT ms.id,ms.role,ms.client_id FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE u.email='client@example.com'").get();
+ assert.ok(row,'El espejo debe haber creado la membresía del cliente');
+ identity={userId:'client',email:'client@example.com',displayName:'Cliente'};
+ await get(200);
+ sql.prepare("UPDATE memberships SET role='client_viewer' WHERE id=?").run(row.id);assert.equal((await get(200)).role,'client','client_viewer sigue siendo cliente');
+ sql.prepare("UPDATE memberships SET role='admin' WHERE id=?").run(row.id);await get(403);
+ sql.prepare("UPDATE memberships SET scope='agency',role='team',client_id=NULL WHERE id=?").run(row.id);assert.equal((await get(200)).role,'team','El rol sale de la membresía, no de members');
+ sql.prepare("UPDATE memberships SET scope='client',role='client_approver',client_id=?,status='suspended' WHERE id=?").run(row.client_id,row.id);await get(403);
+ sql.prepare("UPDATE memberships SET status='active',deleted_at=NULL WHERE id=?").run(row.id);assert.equal((await get(200)).role,'client');
+ sql.prepare("INSERT INTO members (email,role,client_id,name,permissions) VALUES ('fallback@example.com','team',NULL,'F','')").run();
+ sql.prepare("DELETE FROM memberships WHERE user_id IN (SELECT id FROM users WHERE email='fallback@example.com')").run();
+ identity={userId:'fb',email:'fallback@example.com',displayName:'F'};assert.equal((await get(200)).role,'team','Sin membresía se usa members');
+ sql.prepare("DELETE FROM members WHERE email='fallback@example.com'").run();await get(403);
+ identity={userId:'owner',email:'owner@example.com',displayName:'Owner'};
+ console.log('Passed: permissions are read from memberships (client_viewer, admin without access, suspended, role from the membership) with a fallback to members.');
+}
