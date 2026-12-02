@@ -758,3 +758,30 @@ console.log('Passed: pending comments marked as resolved without replying by sta
  identity={userId:'owner',email:'owner@example.com',displayName:'Owner'};
  console.log('Passed: permissions are read from memberships (client_viewer, admin without access, suspended, role from the membership) with a fallback to members.');
 }
+
+// B1: la agencia de cada persona sale de sus membresías; otra agencia ve solo lo suyo y aún no gestiona accesos.
+{
+ const ins=(q,...a)=>sql.prepare(q).run(...a),as2=(email)=>{identity={userId:'u-'+email,email,displayName:email};};
+ ins("INSERT INTO organizations(id,name,slug,created_at) VALUES('org_dos','Agencia 2','agencia-2','x')");
+ ins("INSERT INTO users(id,email,name,created_at) VALUES('ud-o','dueno2@example.com','Dueña Dos','x'),('ud-t','equipo2@example.com','Equipo Dos','x'),('ud-c','cliente2@example.com','Cliente Dos','x'),('ud-b','ambas@example.com','','x')");
+ ins("INSERT INTO clients(id,org_id,name,color) VALUES('d-cli','org_dos','Marca Dos','#111111')");
+ ins("INSERT INTO posts(id,org_id,client_id,title,channel,format,date,status,updated_at,client_changed_at) VALUES('d-post','org_dos','d-cli','Post de la agencia 2','Instagram','Imagen','2026-12-01T10:00','Borrador','v1','')");
+ ins("INSERT INTO memberships(id,org_id,user_id,scope,role,client_id,created_at) VALUES('md-o','org_dos','ud-o','agency','owner',NULL,'1'),('md-t','org_dos','ud-t','agency','team',NULL,'2'),('md-c','org_dos','ud-c','client','client_approver','d-cli','3'),('md-b2','org_dos','ud-b','agency','team',NULL,'4')");
+ ins("INSERT INTO memberships(id,org_id,user_id,scope,role,client_id,created_at) VALUES('mb-b','org_blau','ud-b','agency','team',NULL,'5')");
+ as2('dueno2@example.com');
+ let d=await get(200);assert.equal(d.role,'owner','El dueño de la agencia 2 es owner allí');
+ assert.deepEqual(d.clients.map(x=>x.name),['Marca Dos'],'Solo ve los clientes de su agencia');
+ assert.deepEqual(d.posts.map(x=>x.title),['Post de la agencia 2']);
+ assert.deepEqual(d.members.map(x=>x.email).sort(),['ambas@example.com','cliente2@example.com','dueno2@example.com','equipo2@example.com'],'Los accesos salen de sus membresías, sin los de Blau');
+ assert.equal(d.members.find(x=>x.email==='cliente2@example.com').role,'client');
+ const exp=await (await api.GET(new Request('https://test.local/api/workspace?export=1'))).json();
+ assert.deepEqual(exp.clients.map(x=>x.name),['Marca Dos']);assert.ok(!exp.members.some(x=>x.email==='owner@example.com'),'La copia no incluye accesos de Blau');
+ for(const a of [{action:'member',email:'nuevo@example.com',role:'team'},{action:'removeMember',email:'equipo2@example.com'},{action:'welcome',email:'equipo2@example.com'},{action:'ownerName',name:'X'},{action:'import',backup:{version:1}},{action:'deleteClient',id:'d-cli',confirmName:'Marca Dos'}])await post(a,403);
+ assert.equal(sql.prepare("SELECT COUNT(*) n FROM memberships WHERE org_id='org_dos'").get().n,4,'Nada cambió');
+ as2('equipo2@example.com');d=await get(200);assert.equal(d.role,'team');assert.deepEqual(d.members.map(x=>x.email),['cliente2@example.com'],'El equipo solo ve clientes y colaboradores');
+ as2('cliente2@example.com');d=await get(200);assert.equal(d.role,'client');assert.deepEqual(d.clients.map(x=>x.name),['Marca Dos']);
+ as2('ambas@example.com');d=await get(200);assert.deepEqual(d.clients.map(x=>x.name).includes('Marca Dos'),false,'Si está en las dos agencias, entra en la de Blau');
+ as2('desconocido@example.com');await get(403);
+ identity={userId:'owner',email:'owner@example.com',displayName:'Owner'};d=await get(200);assert.ok(!d.clients.some(x=>x.name==='Marca Dos'),'Blau no ve la agencia 2');assert.ok(!d.members.some(x=>x.email==='dueno2@example.com'));
+ console.log('Passed: agency resolved from memberships (own data and accesses only, export scoped, access management blocked, Blau first when in both).');
+}
