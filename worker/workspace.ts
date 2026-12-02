@@ -23,12 +23,17 @@ const fail=(error:string,status=400)=>Response.json({error},{status});
 const liveCampaign="EXISTS(SELECT 1 FROM campaigns k WHERE k.id=posts.campaign_id AND k.status<>'draft' AND k.org_id=posts.org_id)";
 const clientVisible=`(status NOT IN ('Idea','Idea aprobada','Borrador') OR (status IN ('Idea','Idea aprobada') AND campaign_id<>'' AND ${liveCampaign}))`;
 const clientHides=async(db:D1Database,p:any,org:string)=>['Idea','Idea aprobada','Borrador'].includes(p.status)&&!(['Idea','Idea aprobada'].includes(p.status)&&!!p.campaign_id&&!!await db.prepare("SELECT id FROM campaigns WHERE id=? AND status<>'draft' AND org_id=?").bind(p.campaign_id,org).first());
+/** Rol de la app según la membresía: owner/team/collaborator igual; client_* = cliente; 'admin' aún no tiene permisos propios (como un 'owner' antiguo que no es el propietario del espacio). */
+const roleOf=(r:string)=>r==='owner'||r==='team'||r==='collaborator'?r:r==='client_approver'||r==='client_viewer'?'client':'none';
 async function context(){
-
- const db=env.DB!; const w:any=await db.prepare('SELECT * FROM workspace WHERE id=1').first();
- const member:any=w?await db.prepare('SELECT * FROM members WHERE email=?').bind(user.email.toLowerCase()).first():null;
- const more=member?.role==='collaborator'?(await db.prepare('SELECT client_id FROM member_clients WHERE email=? ORDER BY rowid').bind(member.email).all<any>()).results.map((r:any)=>r.client_id):[];
- return {db,user,w,org:DEFAULT_ORG,role:(w?.owner===user.userId||w?.email===user.email.toLowerCase())?'owner':(['team','client','collaborator'].includes(member?.role)?member.role:'none'),clientId:member?.client_id,clientIds:(member?.client_id?[member.client_id,...more.filter((x:string)=>x!==member.client_id)]:[]) as string[],perms:member?.role==='collaborator'?readPermissions(member.permissions) as string[]:[]};
+ const db=env.DB!; const w:any=await db.prepare('SELECT * FROM workspace WHERE id=1').first(); const email=user.email.toLowerCase();
+ // Los permisos se leen de memberships; si el espejo no copió a alguien (datos que no encajan) se usa members, como hasta ahora.
+ let ms:any=w?await db.prepare("SELECT ms.id,ms.role,ms.client_id,ms.permissions FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND u.email=? AND ms.status='active' AND ms.deleted_at IS NULL").bind(DEFAULT_ORG,email).first():null;
+ let more:string[]=[];
+ if(ms)more=ms.role==='collaborator'?(await db.prepare('SELECT client_id FROM membership_clients WHERE membership_id=? ORDER BY rowid').bind(ms.id).all<any>()).results.map((r:any)=>r.client_id):[];
+ else if(w){const m:any=await db.prepare('SELECT * FROM members WHERE email=?').bind(email).first();if(m){ms={role:m.role,client_id:m.client_id,permissions:m.permissions};more=m.role==='collaborator'?(await db.prepare('SELECT client_id FROM member_clients WHERE email=? ORDER BY rowid').bind(m.email).all<any>()).results.map((r:any)=>r.client_id):[];}}
+ const kind=ms?roleOf(ms.role):'none';
+ return {db,user,w,org:DEFAULT_ORG,role:(w?.owner===user.userId||w?.email===email)?'owner':kind,clientId:ms?.client_id,clientIds:(ms?.client_id?[ms.client_id,...more.filter((x:string)=>x!==ms.client_id)]:[]) as string[],perms:kind==='collaborator'?readPermissions(ms.permissions) as string[]:[]};
 }
 const marks=(ids:string[])=>`IN (${ids.map(()=>'?').join(',')||'NULL'})`;
 /** Marcas del usuario limitado que existen, y las que tienen activas redes sociales y proyectos. */
