@@ -6,16 +6,15 @@ import {madridToUtc,bufferState,lockedBufferStates,bufferNetworks,sendsToBuffer}
 const serviceOf=(channel:string)=>bufferNetworks[channel]?.service??'';
 const activeJobs="SELECT j.post_id FROM buffer_jobs j JOIN posts p ON p.id=j.post_id WHERE j.client_id=? AND j.org_id=? AND p.channel=? AND j.state NOT IN ('sent','error','cancelled') LIMIT 1";
 import {sendDigestTest,sendDigests} from './email-digest';
-import {DEFAULT_ORG} from './org';
+import {DEFAULT_ORG,membershipOf} from './org';
 const fail=(error:string,status=400)=>Response.json({error},{status});
 const stamp=()=>new Date().toISOString();
 async function updateJob(env:Env,org:string,id:string,state:string,error='',remoteId?:string){await env.DB!.prepare('UPDATE buffer_jobs SET state=?,error=?,remote_id=COALESCE(?,remote_id),updated_at=?,completed_at=CASE WHEN ?=\'sent\' THEN ? ELSE completed_at END WHERE post_id=? AND org_id=?').bind(state,error,remoteId??null,stamp(),state,stamp(),id,org).run();}
 export async function integrationApi(request:Request,env:Env,user:User):Promise<Response>{
  const url=new URL(request.url),db=env.DB!,org=DEFAULT_ORG;
- const workspace=await db.prepare('SELECT * FROM workspace WHERE id=1').first<any>();
- const member=await db.prepare('SELECT role FROM members WHERE email=?').bind(user.email.toLowerCase()).first<any>();
- const owner=!!workspace&&(workspace.owner===user.userId||workspace.email===user.email.toLowerCase()),staff=owner||member?.role==='team';
- if(!staff){if(await db.prepare("SELECT 1 FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE u.email=? AND ms.org_id<>? AND ms.status='active' AND ms.deleted_at IS NULL").bind(user.email.toLowerCase(),org).first())return fail('Las integraciones aún no están disponibles para esta agencia.',403);return fail('Solo el equipo puede utilizar esta integración.',403);}
+ // Buffer y Drive son, por ahora, los de Blau: solo su propietario y su equipo los usan.
+ const ms=await membershipOf(db,user.email),owner=ms?.org_id===org&&ms.role==='owner',staff=owner||ms?.org_id===org&&ms.role==='team';
+ if(!staff)return fail(ms&&ms.org_id!==org?'Las integraciones aún no están disponibles para esta agencia.':'Solo el equipo puede utilizar esta integración.',403);
  if(url.searchParams.has('preview'))return fail('La vista de cliente no permite utilizar Buffer.',403);
  if(request.method==='GET'&&url.pathname==='/api/integrations/drive/callback'){
   if(!owner)return fail('Solo el administrador puede conectar Drive.',403);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
+import {seat} from './seat.mjs';
 import ts from 'typescript';
 import {generateKeyPair,SignJWT} from 'jose';
 const src=ts.transpileModule(readFileSync('worker/auth.ts','utf8').replace("from 'jose'",`from '${import.meta.resolve('jose')}'`),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
@@ -42,7 +43,7 @@ const {linkClerkIdentity}=await import('data:text/javascript;base64,'+Buffer.fro
 const sql=new DatabaseSync(':memory:');for(const m of readdirSync('migrations').filter(f=>f.endsWith('.sql')).sort())sql.exec(readFileSync('migrations/'+m,'utf8'));
 class St{constructor(q,a=[]){this.q=q;this.a=a;}bind(...a){return new St(this.q,a);}async first(){return sql.prepare(this.q).get(...this.a)??null;}async run(){const r=sql.prepare(this.q).run(...this.a);return {meta:{changes:Number(r.changes)}};}}
 const db={prepare:q=>new St(q),async batch(l){const o=[];for(const s of l)o.push(await s.run());return o;}};
-sql.exec("INSERT INTO workspace(id,owner,email) VALUES(1,'cf-owner','boss@example.com');INSERT INTO members(email,role,client_id,name,permissions) VALUES('team@example.com','team',NULL,'T','');INSERT INTO members(email,role,client_id,name,permissions) VALUES('off@example.com','team',NULL,'O','')");
+seat(sql,'boss@example.com','owner');seat(sql,'team@example.com','team',null,{name:'T'});seat(sql,'off@example.com','team',null,{name:'O'});
 sql.exec("UPDATE users SET disabled_at='x' WHERE email='off@example.com'");
 const u=(sub,email)=>({userId:'clerk:'+sub,email,displayName:email,provider:'clerk'});
 assert.equal(await linkClerkIdentity(db,u('user_123','team@example.com')),true);

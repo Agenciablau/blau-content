@@ -1,5 +1,5 @@
 import type {Env} from './types';
-import {DEFAULT_ORG} from './org';
+import {DEFAULT_ORG,ownerOf,peopleOf} from './org';
 import {readClientProfile,autoApproveLabel} from '../shared/client-profile';
 export const schedule={team:[10,22],client:[10,16]};
 export const esc=(s:any)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -68,13 +68,13 @@ export type DigestResult={audience:'team'|'client';sent:number;error:string};
 export async function sendDigests(env:Env,now=new Date(),manual=false):Promise<DigestResult[]>{
  const db=env.DB,results:DigestResult[]=[];if(!db||!env.BREVO_API_KEY||!env.EMAIL_FROM){if(manual)throw new Error('Configura BREVO_API_KEY y EMAIL_FROM en Cloudflare.');return results;}
  const {hour,slot,weekend}=madridSlot(now),due=(['team','client'] as const).filter(a=>manual||schedule[a].includes(hour)&&!(a==='client'&&weekend));if(!due.length)return results;
- const w=await db.prepare('SELECT email,owner_name FROM workspace WHERE id=1').first<any>();if(!w)return results;
- const link=env.APP_ORIGIN??'',to=now.toISOString(),org=DEFAULT_ORG;
+ const org=DEFAULT_ORG,o=await ownerOf(db,org);if(!o)return results;const w={email:o.email as string,owner_name:(o.name??'') as string};
+ const link=env.APP_ORIGIN??'',to=now.toISOString();
  for(const audience of due){
   const key=audience+':'+(manual?'manual '+to:slot),last=await db.prepare('SELECT window_to FROM email_digests WHERE org_id=? AND slot LIKE ? ORDER BY window_to DESC LIMIT 1').bind(org,audience+':%').first<any>();
   const from=last?.window_to??new Date(now.getTime()-12*3600e3).toISOString();
   const claim=await db.prepare('INSERT INTO email_digests(slot,window_from,window_to,created_at,org_id) VALUES(?,?,?,?,?) ON CONFLICT(slot) DO NOTHING').bind(key,from,to,to,org).run();if(!claim.meta.changes)continue;
-  const [clients,posts,comments,reviews,members]=await Promise.all(['SELECT id,name,color,profile FROM clients WHERE org_id=? AND archived=0 ORDER BY name','SELECT id,client_id,title,channel,format,date,status,updated_at,client_changed_at FROM posts WHERE org_id=?','SELECT post_id,author,body,created_at,role FROM comments WHERE org_id=? AND internal=0 AND created_at>? AND created_at<=?','SELECT post_id,actor,role,decision,created_at FROM reviews WHERE org_id=?','SELECT email,role,client_id,name FROM members'].map((q,i)=>(i===2?db.prepare(q).bind(org,from,to):i===4?db.prepare(q):db.prepare(q).bind(org)).all<any>().then(r=>r.results)));
+  const [[clients,posts,comments,reviews],members]=await Promise.all([Promise.all(['SELECT id,name,color,profile FROM clients WHERE org_id=? AND archived=0 ORDER BY name','SELECT id,client_id,title,channel,format,date,status,updated_at,client_changed_at FROM posts WHERE org_id=?','SELECT post_id,author,body,created_at,role FROM comments WHERE org_id=? AND internal=0 AND created_at>? AND created_at<=?','SELECT post_id,actor,role,decision,created_at FROM reviews WHERE org_id=?'].map((q,i)=>(i===2?db.prepare(q).bind(org,from,to):db.prepare(q).bind(org)).all<any>().then(r=>r.results))),peopleOf(db,org).then(r=>r.filter((m:any)=>m.status==='active'))]);
   const names=new Map<string,string>(members.filter((m:any)=>m.name).map((m:any)=>[m.email,m.name]));if(w.owner_name)names.set(w.email,w.owner_name);const named=(v:string)=>names.get(String(v??'').toLowerCase())||v;
   for(const m of comments)m.author=named(m.author);for(const r of reviews)r.actor=named(r.actor);
   const errors:string[]=[];let sent=0;

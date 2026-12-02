@@ -31,8 +31,8 @@ El prototipo de `contento-calendario.elatedgiant9.chatgpt.site` es un proyecto s
 
 ## Modelo de permisos (no romper)
 
-- Roles: `owner` (administrador = `ADMIN_EMAIL`/propietario del espacio), `team`, `client`, `collaborator`, guardados en `members`.
-- `client` y `collaborator` solo ven su marca. Un `collaborator` puede tener varias: la principal en `members.client_id` y las demás en `member_clients` (se exporta e importa; al eliminar la marca principal pasa a la siguiente). Las secciones se aplican por marca. Con varias marcas tiene el selector de cliente de la barra lateral. `client` no ve Idea ni Borrador.
+- Roles: `owner` (administrador = `ADMIN_EMAIL`/propietario del espacio), `team`, `client`, `collaborator`, guardados en `memberships` por agencia (`client_approver`/`client_viewer` = `client`; `admin` aún sin acceso). `members`, `member_clients` y `workspace` son tablas antiguas sin uso (sin espejos desde la migración 0029); la copia de seguridad conserva el formato `members`/`member_clients`.
+- `client` y `collaborator` solo ven su marca. Un `collaborator` puede tener varias: la principal en `memberships.client_id` y las demás en `membership_clients` (se exporta e importa; al eliminar la marca principal pasa a la siguiente). Las secciones se aplican por marca. Con varias marcas tiene el selector de cliente de la barra lateral. `client` no ve Idea ni Borrador.
 - Clientes y colaboradores solo ven comentarios y revisiones posteriores a `posts.client_changed_at`.
 - Las notas internas (`comments.internal=1`) solo las escriben y ven `owner` y `team`; el Worker las excluye para cliente, colaborador, vista previa y resúmenes de correo.
 - Secciones del cliente (`profile.sections`, `social` y `projects`, por defecto las dos; solo `owner` las cambia y al menos una debe quedar activa): sin `social`, el Worker no devuelve publicaciones, comentarios, revisiones ni fechas clave a cliente y colaborador, rechaza sus acciones de publicaciones y el cliente no recibe resúmenes; sin `projects`, no ve ni actúa sobre proyectos.
@@ -44,7 +44,7 @@ El prototipo de `contento-calendario.elatedgiant9.chatgpt.site` es un proyecto s
 - Fechas clave (`key_dates`): solo `owner` y `team` las gestionan; cliente y colaborador ven las globales (`client_id` nulo) y las de su marca. Los días señalados genéricos están en `shared/key-dates.ts`.
 - `profile.drive_folder_url` se elimina de la respuesta para quien no sea `owner`; solo `owner` lo edita.
 - Solo `owner` cambia compromisos mensuales, gestiona accesos, exporta, importa, elimina clientes y reasigna publicaciones.
-- `collaborator`: siempre ve sus marcas y comenta; nunca aprueba, solicita cambios, marca tareas del cliente como enviadas, elimina ni gestiona accesos. Lo demás depende de `members.permissions` (lista JSON, `shared/collaborator-access.ts`; vacío = Redactor): `posts_edit`, `posts_send`, `tasks_board` (todas las tareas), `tasks_edit` (crear, editar, mover), `tasks_review`, `internal_notes`, `key_dates` (solo de sus marcas), `projects_edit` (ve también los campos ocultos). Perfiles: Lector, Redactor, Productor y Coordinador. El Worker aplica cada permiso; se exportan e importan.
+- `collaborator`: siempre ve sus marcas y comenta; nunca aprueba, solicita cambios, marca tareas del cliente como enviadas, elimina ni gestiona accesos. Lo demás depende de `memberships.permissions` (lista JSON, `shared/collaborator-access.ts`; vacío = Redactor): `posts_edit`, `posts_send`, `tasks_board` (todas las tareas), `tasks_edit` (crear, editar, mover), `tasks_review`, `internal_notes`, `key_dates` (solo de sus marcas), `projects_edit` (ve también los campos ocultos). Perfiles: Lector, Redactor, Productor y Coordinador. El Worker aplica cada permiso; se exportan e importan.
 - Toda comprobación de permisos se hace en el Worker. La interfaz solo oculta.
 
 ## Comportamientos que deben mantenerse

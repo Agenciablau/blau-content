@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {seat} from './seat.mjs';
 import {readFileSync,readdirSync} from 'node:fs';
 import {build} from 'esbuild';
 async function module(file){const bundle=await build({entryPoints:[file],bundle:true,write:false,format:'esm',platform:'node',target:'es2022'});return import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));}
@@ -8,9 +9,8 @@ assert.deepEqual(madridSlot(new Date('2026-10-27T09:00:00Z')),{hour:10,slot:'202
 const sql=new DatabaseSync(':memory:');for(const m of readdirSync('migrations').filter(f=>f.endsWith('.sql')).sort())sql.exec(readFileSync('migrations/'+m,'utf8'));
 class Statement{constructor(q,a=[]){this.q=q;this.a=a;}bind(...a){return new Statement(this.q,a);}async first(){return sql.prepare(this.q).get(...this.a)??null;}async all(){return {results:sql.prepare(this.q).all(...this.a)};}async run(){const r=sql.prepare(this.q).run(...this.a);return {meta:{changes:Number(r.changes)}};}}
 const db={prepare:q=>new Statement(q)};
-sql.exec(`INSERT INTO workspace(id,owner,email,owner_name) VALUES(1,'owner-id','owner@example.com','Camilo de Blau');
-INSERT INTO clients(id,name,color,notes) VALUES('a','Luster','#000',''),('b','Otra marca','#000','');
-INSERT INTO members(email,role,client_id) VALUES('team@example.com','team',NULL),('cliente@a.com','client','a'),('cliente@b.com','client','b'),('colab@a.com','collaborator','a');
+seat(sql,'owner@example.com','owner',null,{name:'Camilo de Blau'});seat(sql,'team@example.com','team');seat(sql,'cliente@a.com','client','a');seat(sql,'cliente@b.com','client','b');seat(sql,'colab@a.com','collaborator','a');
+sql.exec(`INSERT INTO clients(id,name,color,notes) VALUES('a','Luster','#000',''),('b','Otra marca','#000','');
 INSERT INTO posts(id,client_id,title,channel,format,date,status,updated_at,client_changed_at) VALUES
 ('p1','a','Reel nuevo','Instagram','Reel','2026-10-30T10:00','En revisión','2026-10-27T15:00:00.000Z:v1',''),
 ('p2','a','Borrador oculto','Instagram','Reel','','Borrador','2026-10-27T15:00:00.000Z:v2',''),

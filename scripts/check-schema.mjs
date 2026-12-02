@@ -61,7 +61,7 @@ acc.exec("INSERT INTO members(email,role,client_id,name,permissions) VALUES('cli
 acc.exec("INSERT INTO members(email,role,client_id,name,permissions) VALUES('cli@example.com','team',NULL,'C','') ON CONFLICT(email) DO UPDATE SET role=excluded.role,client_id=excluded.client_id");assert.equal(info('cli@example.com').role,'team');
 acc.exec("INSERT OR IGNORE INTO member_clients(email,client_id) VALUES('col@example.com','c2')");acc.exec("INSERT OR IGNORE INTO member_clients(email,client_id) VALUES('col@example.com','c2')");assert.deepEqual(extra('col@example.com'),['c2']);
 // Un espacio recién creado (sin datos previos) también refleja al propietario.
-const fresh=new DatabaseSync(':memory:');apply(fresh,files);fresh.exec("INSERT OR IGNORE INTO workspace(id,owner,email) VALUES(1,'o','boss@example.com')");
+const fresh=new DatabaseSync(':memory:');apply(fresh,files.filter(f=>f<'0029'));fresh.exec("INSERT OR IGNORE INTO workspace(id,owner,email) VALUES(1,'o','boss@example.com')");
 assert.equal(q(fresh,"SELECT m.role FROM memberships m JOIN users u ON u.id=m.user_id WHERE u.email='boss@example.com'")[0].role,'owner');
 
 // 2. Restricciones del esquema nuevo.
@@ -92,4 +92,14 @@ console.log('check-schema: ok');
  assert.equal(q(db,"SELECT COUNT(*) n FROM memberships WHERE org_id='org_lose' AND role='owner'")[0].n,1);
  assert.equal(q(db,"SELECT COUNT(*) n FROM memberships WHERE org_id='org_blau'")[0].n,0);
  console.log('Passed: 0028 creates the Lose Studio agency with one owner and leaves Blau untouched.');
+}
+// 0029: sin espejos; los accesos ya escritos se conservan y members deja de influir.
+{
+ apply(acc,files.filter(f=>f>='0028'));
+ assert.equal(q(acc,"SELECT COUNT(*) n FROM sqlite_master WHERE type='trigger' AND name LIKE '%mirror%'")[0].n,0,'Sin espejos');
+ const before=q(acc,"SELECT COUNT(*) n FROM memberships WHERE org_id='org_blau'")[0].n;
+ acc.exec("INSERT INTO members(email,role,client_id,name,permissions) VALUES('solo@example.com','team',NULL,'','');DELETE FROM members WHERE email='col@example.com'");
+ assert.equal(q(acc,"SELECT COUNT(*) n FROM memberships WHERE org_id='org_blau'")[0].n,before,'members ya no cambia las membresías');
+ assert.equal(info('col@example.com').role,'collaborator');
+ console.log('Passed: 0029 removes the mirrors, keeps memberships and legacy writes no longer change access.');
 }
