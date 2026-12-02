@@ -1,6 +1,7 @@
 import {bufferQuery,remotePostFields} from './buffer-api';
 import type {Env,User} from './types';
 import {importBackup} from './import-backup';
+import {DEFAULT_ORG} from './org';
 import {validateMaterial,materialLinks} from '../shared/material-links';
 import {normalizeClientProfile,readClientProfile} from '../shared/client-profile';
 import {lockedBufferStates,bufferState,sendsToBuffer} from '../shared/buffer-scheduling';
@@ -26,7 +27,7 @@ async function context(){
  const db=env.DB!; const w:any=await db.prepare('SELECT * FROM workspace WHERE id=1').first();
  const member:any=w?await db.prepare('SELECT * FROM members WHERE email=?').bind(user.email.toLowerCase()).first():null;
  const more=member?.role==='collaborator'?(await db.prepare('SELECT client_id FROM member_clients WHERE email=? ORDER BY rowid').bind(member.email).all<any>()).results.map((r:any)=>r.client_id):[];
- return {db,user,w,org:'org_blau',role:(w?.owner===user.userId||w?.email===user.email.toLowerCase())?'owner':(['team','client','collaborator'].includes(member?.role)?member.role:'none'),clientId:member?.client_id,clientIds:(member?.client_id?[member.client_id,...more.filter((x:string)=>x!==member.client_id)]:[]) as string[],perms:member?.role==='collaborator'?readPermissions(member.permissions) as string[]:[]};
+ return {db,user,w,org:DEFAULT_ORG,role:(w?.owner===user.userId||w?.email===user.email.toLowerCase())?'owner':(['team','client','collaborator'].includes(member?.role)?member.role:'none'),clientId:member?.client_id,clientIds:(member?.client_id?[member.client_id,...more.filter((x:string)=>x!==member.client_id)]:[]) as string[],perms:member?.role==='collaborator'?readPermissions(member.permissions) as string[]:[]};
 }
 const marks=(ids:string[])=>`IN (${ids.map(()=>'?').join(',')||'NULL'})`;
 /** Marcas del usuario limitado que existen, y las que tienen activas redes sociales y proyectos. */
@@ -118,7 +119,7 @@ async function POST(req:Request){
  }
  if(b.action==='import'){
   if(c.role!=='owner')return fail('Solo el administrador puede importar.',403);
-  try{await importBackup(c.db,b.backup,c.user);}catch(e){return fail(e instanceof Error?e.message:'No se pudo importar.');}
+  try{await importBackup(c.db,c.org,b.backup,c.user);}catch(e){return fail(e instanceof Error?e.message:'No se pudo importar.');}
  }else if(b.action==='deleteClient'){
   if(c.role!=='owner')return fail('Solo el administrador puede eliminar clientes.',403);
   const id=str(b.id),current=await c.db.prepare('SELECT id,name FROM clients WHERE id=? AND org_id=?').bind(id,c.org).first<{id:string;name:string}>();

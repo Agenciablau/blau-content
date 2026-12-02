@@ -1,5 +1,6 @@
 // Revisa que cada consulta SQL del Worker sobre tablas de datos filtre o escriba org_id.
 // Uso: node scripts/check-isolation.mjs [--report]
+// Las tareas programadas que recorren todas las agencias marcan su consulta de lectura con /*sistema*/ y filtran por el org_id de cada fila en las escrituras.
 // Es un "trinquete": scripts/isolation-baseline.json guarda cuántas consultas pendientes tiene cada archivo.
 // La prueba falla si algún archivo tiene MÁS que su línea base, y pide bajar la línea base cuando hay menos.
 // Cuando todo llega a 0, el archivo de línea base se elimina y la comprobación pasa a ser estricta.
@@ -13,7 +14,7 @@ for(const file of readdirSync('worker').filter(f=>f.endsWith('.ts'))){
  const re=/prepare\(\s*([`'"])((?:\\.|(?!\1)[^\\])*)\1/g;let m;
  while((m=re.exec(src))){
   const sql=m[2];
-  if(!tableRe.test(sql)||/\borg_id\b/.test(sql))continue;
+  if(!tableRe.test(sql)||/\borg_id\b/.test(sql)||sql.includes('/*sistema*/'))continue;
   pending.push({file,line:src.slice(0,m.index).split('\n').length,sql:sql.replace(/\s+/g,' ').slice(0,90)});
  }
 }
