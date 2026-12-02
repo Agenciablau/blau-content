@@ -35,11 +35,11 @@ Los despliegues de ramas de prueba deben permanecer desactivados hasta tener una
 
 ## 3. Añadir el subdominio
 
-En el Worker publicado, abre **Domains** (o **Settings → Domains & Routes**) y añade el dominio personalizado `app.agenciablau.com`. Cloudflare crea el DNS y el certificado HTTPS. La zona `agenciablau.com` debe estar activa.
+En el Worker publicado, abre **Domains** (o **Settings → Domains & Routes**) y añade el dominio personalizado `content.getblau.com`. Cloudflare crea el DNS y el certificado HTTPS. La zona `getblau.com` debe estar activa en Cloudflare.
 
 ## 4. Configurar el acceso por correo
 
-En **Zero Trust / Cloudflare One → Access → Applications**, crea una aplicación **Self-hosted** para `app.agenciablau.com`, cubriendo todas las rutas, sin reglas Bypass.
+En **Zero Trust / Cloudflare One → Access → Applications**, crea una aplicación **Self-hosted** para `content.getblau.com`, cubriendo todas las rutas, sin reglas Bypass.
 
 Configura **One-time PIN** como método de inicio de sesión y una política **Allow → Include → Login Methods → One-time PIN** para esta aplicación. Retira la lista de correos de esa política y no utilices Bypass. Cloudflare verifica la identidad de cualquier correo, pero Blau Content autoriza cada petición según los correos y roles guardados en D1. Los correos sin registrar reciben 403 y no pueden crear el espacio ni consultar o modificar contenidos.
 
@@ -54,7 +54,7 @@ En el Worker, añade estas variables de ejecución en **Settings → Variables a
 | `ADMIN_EMAIL` | Tu correo de administrador, el que utilizarás para crear el espacio |
 | `TEAM_DOMAIN` | `https://tu-equipo.cloudflareaccess.com` |
 | `POLICY_AUD` | AUD de la aplicación Access |
-| `APP_ORIGIN` | `https://app.agenciablau.com` |
+| `APP_ORIGIN` | `https://content.getblau.com` |
 
 Los valores no se incluyen en este repositorio. Las variables configuradas desde el panel se conservan en posteriores despliegues mediante `keep_vars`.
 
@@ -62,7 +62,7 @@ La aplicación rechaza accesos si falta la configuración. Valida la firma del J
 
 ## 5. Crear el espacio y conservar los datos del prototipo
 
-Entra en `https://app.agenciablau.com`, verifica tu correo y pulsa **Crear mi espacio**.
+Entra en `https://content.getblau.com`, verifica tu correo y pulsa **Crear mi espacio**.
 
 Para conservar los datos del prototipo de ChatGPT:
 
@@ -103,7 +103,7 @@ This integration is not connected until the administrator configures the service
 1. In Cloudflare R2, create a **Standard** bucket named `blau-content-media`. The Wrangler binding is `MEDIA`. Attach the public custom domain `media.agenciablau.com` to this bucket. This domain must serve the media directly without Cloudflare Access login. Only randomly named copies selected for publishing go into this bucket; original Drive files stay unchanged.
 2. In the Worker's runtime settings, set `R2_PUBLIC_ORIGIN=https://media.agenciablau.com`.
 3. In Buffer, open **Settings → API**, create a personal API key as the organization owner and save it in Cloudflare as the secret `BUFFER_API_KEY`. Never place keys in Git, browser code, or ChatGPT messages.
-4. In Google Cloud, enable **Google Drive API**, configure an OAuth consent screen and create an OAuth **Web application** client. Add the exact authorized redirect URI `https://app.agenciablau.com/api/integrations/drive/callback`. Save its ID as `GOOGLE_CLIENT_ID` and its secret as `GOOGLE_CLIENT_SECRET` in Cloudflare runtime settings.
+4. In Google Cloud, enable **Google Drive API**, configure an OAuth consent screen and create an OAuth **Web application** client. Add the exact authorized redirect URI `https://content.getblau.com/api/integrations/drive/callback`. Save its ID as `GOOGLE_CLIENT_ID` and its secret as `GOOGLE_CLIENT_SECRET` in Cloudflare runtime settings.
 5. Generate a 32-byte encryption key on your own computer with `openssl rand -hex 32` and store it as the secret `INTEGRATION_ENCRYPTION_KEY` in Cloudflare. Keep it stable: changing it requires reconnecting Drive. It encrypts the Drive refresh token at rest in D1.
 6. Deploy using the existing `npm run deploy` command. It applies `0003_buffer_integration.sql` before deploying. The R2 bucket must already exist or deployment will fail.
 7. As administrator, open **Integraciones**, click **Conectar Google Drive** and authorize the Google account that can read and download the clients' files. The OAuth scope is read-only (`drive.readonly`); the app never edits or deletes Drive originals. If the Google consent app is in Testing, add this Google account as a test user. Testing refresh tokens can expire after seven days. Restricted scopes may require Google verification for external production use; an internal Google Workspace app is an option only within your organization.
