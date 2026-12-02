@@ -47,7 +47,7 @@ async function accessRows(c:any){
  const marks=(await c.db.prepare("SELECT u.email,mc.client_id FROM membership_clients mc JOIN memberships ms ON ms.id=mc.membership_id JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND ms.deleted_at IS NULL ORDER BY mc.rowid").bind(c.org).all()).results;
  return {members:rows.map((r:any)=>({...r,role:r.role==='client_approver'||r.role==='client_viewer'?'client':r.role,client_id:r.client_id??null})),marks};
 }
-/** Las demás agencias aún no gestionan accesos, importaciones ni borrados de clientes desde la app. */
+/** Las demás agencias aún no importan copias de seguridad desde la app. */
 const notYet=()=>fail('Esta acción aún no está disponible para esta agencia.',403);
 const marks=(ids:string[])=>`IN (${ids.map(()=>'?').join(',')||'NULL'})`;
 /** Marcas del usuario limitado que existen, y las que tienen activas redes sociales y proyectos. */
@@ -143,7 +143,6 @@ async function POST(req:Request){
   try{await importBackup(c.db,c.org,b.backup,c.user);}catch(e){return fail(e instanceof Error?e.message:'No se pudo importar.');}
  }else if(b.action==='deleteClient'){
   if(c.role!=='owner')return fail('Solo el administrador puede eliminar clientes.',403);
-  if(!c.legacy)return notYet();
   const id=str(b.id),current=await c.db.prepare('SELECT id,name FROM clients WHERE id=? AND org_id=?').bind(id,c.org).first<{id:string;name:string}>();
   if(!current)return fail('Cliente no encontrado.',404);
   if(typeof b.confirmName!=='string'||b.confirmName!==current.name)return fail('Escribe el nombre exacto del cliente para autorizar la eliminación.');
@@ -158,9 +157,14 @@ async function POST(req:Request){
    c.db.prepare(`DELETE FROM comments WHERE org_id=? AND post_id IN (SELECT id FROM posts WHERE client_id=?) AND ${guard}`).bind(c.org,id,...g),
    c.db.prepare(`DELETE FROM buffer_jobs WHERE org_id=? AND client_id=? AND ${guard}`).bind(c.org,id,...g),
    c.db.prepare(`DELETE FROM posts WHERE org_id=? AND client_id=? AND ${guard}`).bind(c.org,id,...g),
-   c.db.prepare(`UPDATE members SET client_id=(SELECT mc.client_id FROM member_clients mc WHERE mc.email=members.email AND mc.client_id<>? ORDER BY mc.rowid LIMIT 1) WHERE client_id=? AND role='collaborator' AND EXISTS (SELECT 1 FROM member_clients mc WHERE mc.email=members.email AND mc.client_id<>?) AND ${guard}`).bind(id,id,id,...g),
-   c.db.prepare(`DELETE FROM member_clients WHERE (client_id=? OR client_id=(SELECT m.client_id FROM members m WHERE m.email=member_clients.email)) AND ${guard}`).bind(id,...g),
-   c.db.prepare(`DELETE FROM members WHERE client_id=? AND ${guard}`).bind(id,...g),
+   ...(c.legacy?[
+     c.db.prepare(`UPDATE members SET client_id=(SELECT mc.client_id FROM member_clients mc WHERE mc.email=members.email AND mc.client_id<>? ORDER BY mc.rowid LIMIT 1) WHERE client_id=? AND role='collaborator' AND EXISTS (SELECT 1 FROM member_clients mc WHERE mc.email=members.email AND mc.client_id<>?) AND ${guard}`).bind(id,id,id,...g),
+     c.db.prepare(`DELETE FROM member_clients WHERE (client_id=? OR client_id=(SELECT m.client_id FROM members m WHERE m.email=member_clients.email)) AND ${guard}`).bind(id,...g),
+     c.db.prepare(`DELETE FROM members WHERE client_id=? AND ${guard}`).bind(id,...g)]:[]),
+   ...(c.legacy?[]:[
+    c.db.prepare(`UPDATE memberships SET client_id=(SELECT mc.client_id FROM membership_clients mc WHERE mc.membership_id=memberships.id AND mc.client_id<>? ORDER BY mc.rowid LIMIT 1) WHERE org_id=? AND client_id=? AND role='collaborator' AND EXISTS (SELECT 1 FROM membership_clients mc WHERE mc.membership_id=memberships.id AND mc.client_id<>?) AND ${guard}`).bind(id,c.org,id,id,...g),
+    c.db.prepare(`DELETE FROM membership_clients WHERE (client_id=? OR client_id=(SELECT ms.client_id FROM memberships ms WHERE ms.id=membership_clients.membership_id)) AND membership_id IN (SELECT id FROM memberships WHERE org_id=?) AND ${guard}`).bind(id,c.org,...g),
+    c.db.prepare(`UPDATE memberships SET status='removed',deleted_at=? WHERE org_id=? AND client_id=? AND deleted_at IS NULL AND ${guard}`).bind(new Date().toISOString(),c.org,id,...g)]),
    c.db.prepare(`DELETE FROM buffer_bindings WHERE org_id=? AND client_id=? AND ${guard}`).bind(c.org,id,...g),
    c.db.prepare(`DELETE FROM key_dates WHERE org_id=? AND client_id=? AND ${guard}`).bind(c.org,id,...g),
    ...['project_reviews','project_comments'].map(t=>c.db.prepare(`DELETE FROM ${t} WHERE org_id=? AND task_id IN (SELECT id FROM project_tasks WHERE project_id IN (SELECT id FROM projects WHERE client_id=?)) AND ${guard}`).bind(c.org,id,...g)),
@@ -180,29 +184,42 @@ async function POST(req:Request){
   else await c.db.prepare('INSERT INTO clients(id,org_id,name,color,notes,profile) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),c.org,name,color,str(b.notes),profile).run();
  }else if(b.action==='member'){
   if(c.role!=='owner')return fail('Solo el administrador puede gestionar accesos.',403);
-  if(!c.legacy)return notYet();
   const email=str(b.email,254).toLowerCase(),role=b.role;
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!['team','client','collaborator'].includes(role))return fail('Revisa el correo y el rol.');
   const ids=role==='collaborator'&&Array.isArray(b.client_ids)?[...new Set<string>(b.client_ids.map((x:any)=>str(x,100)).filter(Boolean))]:[str(b.client_id,100)].filter(Boolean),cid=ids[0]??'';
   if(['client','collaborator'].includes(role)&&(!ids.length||ids.length>100||(await c.db.prepare(`SELECT COUNT(*) AS n FROM clients WHERE org_id=? AND id ${marks(ids)}`).bind(c.org,...ids).first<any>())?.n!==ids.length))return fail(role==='collaborator'?'Selecciona al menos un cliente.':'Selecciona un cliente.');
   let drive:string|undefined;if(['client','collaborator'].includes(role)&&Object.hasOwn(b,'drive_folder_url')){try{drive=normalizeClientProfile({drive_folder_url:b.drive_folder_url}).drive_folder_url;}catch(e){return fail(e instanceof Error?e.message:'Enlace de Drive no válido.');}}
-  let perms='';if(role==='collaborator'&&b.permissions!==undefined){try{perms=normalizePermissions(b.permissions);}catch(e){return fail(e instanceof Error?e.message:'Permisos no válidos.');}}else if(role==='collaborator')perms=(await c.db.prepare("SELECT permissions FROM members WHERE email=? AND role='collaborator'").bind(email).first<any>())?.permissions??'';
-  const operations=[c.db.prepare('INSERT INTO members(email,role,client_id,name,permissions) VALUES(?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET role=excluded.role,client_id=excluded.client_id,name=excluded.name,permissions=excluded.permissions').bind(email,role,['client','collaborator'].includes(role)?cid:null,str(b.name,80),perms),c.db.prepare('DELETE FROM member_clients WHERE email=?').bind(email),...(role==='collaborator'?ids.slice(1).map(x=>c.db.prepare('INSERT INTO member_clients(email,client_id) VALUES(?,?)').bind(email,x)):[])];
-  if(drive!==undefined)operations.push(c.db.prepare("UPDATE clients SET profile=json_set(COALESCE(profile,'{}'),'$.drive_folder_url',?) WHERE id=? AND org_id=?").bind(drive,cid,c.org));
-  const isNew=!await c.db.prepare('SELECT 1 FROM members WHERE email=?').bind(email).first();
+  let perms='';if(role==='collaborator'&&b.permissions!==undefined){try{perms=normalizePermissions(b.permissions);}catch(e){return fail(e instanceof Error?e.message:'Permisos no válidos.');}}else if(role==='collaborator')perms=(await (c.legacy?c.db.prepare("SELECT permissions FROM members WHERE email=? AND role='collaborator'").bind(email):c.db.prepare("SELECT ms.permissions FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND u.email=? AND ms.role='collaborator' AND ms.deleted_at IS NULL").bind(c.org,email)).first<any>())?.permissions??'';
+  let operations:any[],isNew:boolean;
+  if(c.legacy){
+   operations=[c.db.prepare('INSERT INTO members(email,role,client_id,name,permissions) VALUES(?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET role=excluded.role,client_id=excluded.client_id,name=excluded.name,permissions=excluded.permissions').bind(email,role,['client','collaborator'].includes(role)?cid:null,str(b.name,80),perms),c.db.prepare('DELETE FROM member_clients WHERE email=?').bind(email),...(role==='collaborator'?ids.slice(1).map(x=>c.db.prepare('INSERT INTO member_clients(email,client_id) VALUES(?,?)').bind(email,x)):[])];
+   if(drive!==undefined)operations.push(c.db.prepare("UPDATE clients SET profile=json_set(COALESCE(profile,'{}'),'$.drive_folder_url',?) WHERE id=? AND org_id=?").bind(drive,cid,c.org));
+   isNew=!await c.db.prepare('SELECT 1 FROM members WHERE email=?').bind(email).first();
+   }else{
+   const cur:any=await c.db.prepare("SELECT ms.id,ms.role,ms.deleted_at,ms.status FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND u.email=?").bind(c.org,email).first();
+   if(cur&&!cur.deleted_at&&['owner','admin'].includes(cur.role))return fail('No se puede cambiar el acceso del propietario de la agencia.',409);
+   const rid=()=>crypto.randomUUID().replaceAll('-','').slice(0,16),now=new Date().toISOString(),name=str(b.name,80),msRole=role==='client'?'client_approver':role,scope=role==='client'?'client':'agency',byEmail="(SELECT ms.id FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND u.email=?)";
+   operations=[
+    c.db.prepare('INSERT OR IGNORE INTO users(id,email,name,created_at) VALUES(?,?,?,?)').bind('usr_'+rid(),email,name,now),
+    c.db.prepare("UPDATE users SET name=? WHERE email=? AND name='' AND ?<>''").bind(name,email,name),
+    c.db.prepare("INSERT INTO memberships(id,org_id,user_id,scope,role,client_id,permissions,created_at) SELECT ?,?,u.id,?,?,?,?,? FROM users u WHERE u.email=? ON CONFLICT(org_id,user_id) DO UPDATE SET scope=excluded.scope,role=excluded.role,client_id=excluded.client_id,permissions=excluded.permissions,status='active',deleted_at=NULL").bind('mem_'+rid(),c.org,scope,msRole,['client','collaborator'].includes(role)?cid:null,perms,now,email),
+    c.db.prepare(`DELETE FROM membership_clients WHERE membership_id=${byEmail}`).bind(c.org,email),
+    ...(role==='collaborator'?ids.slice(1).map(x=>c.db.prepare(`INSERT INTO membership_clients(membership_id,client_id) SELECT ${byEmail},?`).bind(c.org,email,x)):[])];
+   if(drive!==undefined)operations.push(c.db.prepare("UPDATE clients SET profile=json_set(COALESCE(profile,'{}'),'$.drive_folder_url',?) WHERE id=? AND org_id=?").bind(drive,cid,c.org));
+   isNew=!cur||!!cur.deleted_at||cur.status!=='active';
+  }
   await c.db.batch(operations);
   if(isNew)extra.invite=await inviteClerk(env,email);
   if(isNew)extra.welcome=await sendWelcome(env,{name:str(b.name,80),email,role,...(role==='collaborator'?{permissions:readPermissions(perms)}:{}),brand:role==='team'?'':(await c.db.prepare(`SELECT group_concat(name,', ') AS name FROM clients WHERE org_id=? AND id ${marks(ids)}`).bind(c.org,...ids).first<any>())?.name??''});
  }else if(b.action==='welcome'){
   if(c.role!=='owner')return fail('Sin permiso.',403);
-  if(!c.legacy)return notYet();
-  const m=await c.db.prepare("SELECT m.email,m.role,m.name,m.permissions,(SELECT group_concat(cl.name,', ') FROM clients cl WHERE cl.org_id=? AND (cl.id=m.client_id OR cl.id IN (SELECT client_id FROM member_clients WHERE email=m.email))) AS brand FROM members m WHERE m.email=?").bind(c.org,str(b.email,254).toLowerCase()).first<any>();if(!m)return fail('Acceso no encontrado.',404);
+  const email=str(b.email,254).toLowerCase();
+  const m=c.legacy?await c.db.prepare("SELECT m.email,m.role,m.name,m.permissions,(SELECT group_concat(cl.name,', ') FROM clients cl WHERE cl.org_id=? AND (cl.id=m.client_id OR cl.id IN (SELECT client_id FROM member_clients WHERE email=m.email))) AS brand FROM members m WHERE m.email=?").bind(c.org,email).first<any>():await c.db.prepare("SELECT u.email,CASE WHEN ms.role IN ('client_approver','client_viewer') THEN 'client' ELSE ms.role END AS role,u.name,ms.permissions,(SELECT group_concat(cl.name,', ') FROM clients cl WHERE cl.org_id=ms.org_id AND (cl.id=ms.client_id OR cl.id IN (SELECT client_id FROM membership_clients WHERE membership_id=ms.id))) AS brand FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND u.email=? AND ms.deleted_at IS NULL").bind(c.org,email).first<any>();if(!m)return fail('Acceso no encontrado.',404);
   extra.invite=await inviteClerk(env,m.email);
   extra.welcome=await sendWelcome(env,{name:m.name,email:m.email,role:m.role,...(m.role==='collaborator'?{permissions:readPermissions(m.permissions)}:{}),brand:m.role==='team'?'':m.brand??''});
  }else if(b.action==='ownerName'){
   if(c.role!=='owner')return fail('Sin permiso.',403);
-  if(!c.legacy)return notYet();
-  await c.db.prepare('UPDATE workspace SET owner_name=? WHERE id=1').bind(str(b.name,80)).run();
+  if(c.legacy)await c.db.prepare('UPDATE workspace SET owner_name=? WHERE id=1').bind(str(b.name,80)).run();else await c.db.prepare('UPDATE users SET name=? WHERE email=?').bind(str(b.name,80),String(c.w.email).toLowerCase()).run();
  }else if(b.action==='keyDate'){
   if(!can('key_dates'))return fail('Solo el equipo puede gestionar las fechas clave.',403);
   const title=str(b.title,80),date=str(b.date,10),cid=str(b.client_id,100)||null;
@@ -217,8 +234,8 @@ async function POST(req:Request){
   const r=await c.db.prepare('DELETE FROM key_dates WHERE id=? AND org_id=?').bind(str(b.id,100),c.org).run();if(!r.meta.changes)return fail('Fecha no encontrada.',404);
  }else if(b.action==='removeMember'){
   if(c.role!=='owner')return fail('Sin permiso.',403);
-  if(!c.legacy)return notYet();
-  const email=str(b.email,254).toLowerCase();await c.db.batch([c.db.prepare('DELETE FROM member_clients WHERE email=?').bind(email),c.db.prepare('DELETE FROM members WHERE email=?').bind(email)]);
+  const email=str(b.email,254).toLowerCase();
+  if(!c.legacy){await c.db.batch([c.db.prepare("DELETE FROM membership_clients WHERE membership_id IN (SELECT ms.id FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND u.email=? AND ms.role NOT IN ('owner','admin'))").bind(c.org,email),c.db.prepare("UPDATE memberships SET status='removed',deleted_at=? WHERE org_id=? AND role NOT IN ('owner','admin') AND deleted_at IS NULL AND user_id=(SELECT id FROM users WHERE email=?)").bind(new Date().toISOString(),c.org,email)]);}else await c.db.batch([c.db.prepare('DELETE FROM member_clients WHERE email=?').bind(email),c.db.prepare('DELETE FROM members WHERE email=?').bind(email)]);
  }else if(['post','review','comment','delete'].includes(b.action)){
   const existing:any=b.id?await c.db.prepare('SELECT * FROM posts WHERE id=? AND org_id=?').bind(str(b.id,100),c.org).first():null;
   if(b.action!=='post'&&!existing)return fail('Publicación no encontrada.',404);
