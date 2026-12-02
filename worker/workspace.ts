@@ -6,6 +6,7 @@ import {validateMaterial,materialLinks} from '../shared/material-links';
 import {normalizeClientProfile,readClientProfile} from '../shared/client-profile';
 import {lockedBufferStates,bufferState,sendsToBuffer} from '../shared/buffer-scheduling';
 import {sendWelcome} from './email-welcome';
+import {inviteClerk} from './clerk-invite';
 import {loadProjects,projectAction,projectActions} from './projects';
 import {loadNotes,loadNoteViews,noteAction,noteActions} from './project-notes';
 import {loadWeek,weekAction,weekActions,weekSince} from './week';
@@ -168,10 +169,12 @@ async function POST(req:Request){
   if(drive!==undefined)operations.push(c.db.prepare("UPDATE clients SET profile=json_set(COALESCE(profile,'{}'),'$.drive_folder_url',?) WHERE id=? AND org_id=?").bind(drive,cid,c.org));
   const isNew=!await c.db.prepare('SELECT 1 FROM members WHERE email=?').bind(email).first();
   await c.db.batch(operations);
+  if(isNew)extra.invite=await inviteClerk(env,email);
   if(isNew)extra.welcome=await sendWelcome(env,{name:str(b.name,80),email,role,...(role==='collaborator'?{permissions:readPermissions(perms)}:{}),brand:role==='team'?'':(await c.db.prepare(`SELECT group_concat(name,', ') AS name FROM clients WHERE org_id=? AND id ${marks(ids)}`).bind(c.org,...ids).first<any>())?.name??''});
  }else if(b.action==='welcome'){
   if(c.role!=='owner')return fail('Sin permiso.',403);
   const m=await c.db.prepare("SELECT m.email,m.role,m.name,m.permissions,(SELECT group_concat(cl.name,', ') FROM clients cl WHERE cl.org_id=? AND (cl.id=m.client_id OR cl.id IN (SELECT client_id FROM member_clients WHERE email=m.email))) AS brand FROM members m WHERE m.email=?").bind(c.org,str(b.email,254).toLowerCase()).first<any>();if(!m)return fail('Acceso no encontrado.',404);
+  extra.invite=await inviteClerk(env,m.email);
   extra.welcome=await sendWelcome(env,{name:m.name,email:m.email,role:m.role,...(m.role==='collaborator'?{permissions:readPermissions(m.permissions)}:{}),brand:m.role==='team'?'':m.brand??''});
  }else if(b.action==='ownerName'){
   if(c.role!=='owner')return fail('Sin permiso.',403);
