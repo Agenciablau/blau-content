@@ -648,3 +648,38 @@ console.log('Passed: pending comments marked as resolved without replying by sta
  assert.equal(sql.prepare('SELECT COUNT(*) n FROM campaigns').get().n,0);assert.equal(sql.prepare('SELECT COUNT(*) n FROM campaign_moments').get().n,0);assert.equal(sql.prepare("SELECT COUNT(*) n FROM posts WHERE campaign_id<>''").get().n,0,'Deleting a campaign keeps its ideas as normal posts');
  console.log('Passed: Labs campaigns and moments with explanations, ideas visible to the client automatically only in active campaigns, generic selection elements, approved ideas, budget visibility, concurrency and backups.');
 }
+{
+ // Aislamiento por agencia: los datos de otra agencia no se ven ni se pueden tocar desde 'org_blau'.
+ const o="'org_otra'",ins=(q)=>sql.exec(q);
+ ins(`INSERT INTO clients(id,org_id,name,color) VALUES('x-client',${o},'Marca ajena','#000000')`);
+ ins(`INSERT INTO posts(id,org_id,client_id,title,channel,format,date,status,updated_at,client_changed_at) VALUES('x-post',${o},'x-client','Post ajeno','Instagram','Imagen','2026-12-01T10:00','En revisión','v1','')`);
+ ins(`INSERT INTO comments(id,org_id,post_id,author,body,created_at,role,resolved,internal) VALUES('x-comment',${o},'x-post','Ajeno','Comentario ajeno','2026-12-01T10:00:00.000Z','team',0,0)`);
+ ins(`INSERT INTO reviews(id,org_id,post_id,actor,email,role,decision,snapshot,created_at) VALUES('x-review',${o},'x-post','Ajeno','a@x.com','client','Aprobado','{}','2026-12-01T10:00:00.000Z')`);
+ ins(`INSERT INTO key_dates(id,org_id,client_id,date,title,yearly,created_at) VALUES('x-date',${o},NULL,'2026-12-24','Fecha ajena',0,'x')`);
+ ins(`INSERT INTO buffer_jobs(post_id,org_id,client_id,state,mode,snapshot,created_at,updated_at) VALUES('x-post',${o},'x-client','queued','automatic','{}','x','x')`);
+ const view=JSON.stringify(await get());
+ for(const needle of ['x-client','x-post','Comentario ajeno','x-review','Fecha ajena'])assert.ok(!view.includes(needle),'GET no debe mostrar datos de otra agencia: '+needle);
+ const exported=JSON.stringify(await (await api.GET(new Request('https://test.local/api/workspace?export=1'))).json());
+ for(const needle of ['x-client','x-post','Comentario ajeno','x-review','Fecha ajena'])assert.ok(!exported.includes(needle),'La exportación no debe incluir datos de otra agencia: '+needle);
+ await post({action:'post',id:'x-post',updated_at:'v1',client_id:'x-client',title:'Robado',channel:'Instagram',format:'Imagen',date:'2026-12-01T10:00',status:'Borrador',asset:''},404);
+ await post({action:'comment',id:'x-post',body:'intruso'},404);
+ await post({action:'review',id:'x-post',status:'Aprobado',updated_at:'v1'},404);
+ await post({action:'delete',id:'x-post'},404);
+ await post({action:'resolveComments',id:'x-post'},404);
+ await post({action:'editComment',id:'x-comment',body:'cambiado'},404);
+ await post({action:'deleteClient',id:'x-client',confirmName:'Marca ajena'},404);
+ await post({action:'client',id:'x-client',name:'Renombrada',color:'#111111'},404);
+ await post({action:'keyDate',id:'x-date',title:'X',date:'2026-12-25',client_id:null},404);
+ await post({action:'deleteKeyDate',id:'x-date'},404);
+ await post({action:'post',client_id:'x-client',title:'Nuevo en marca ajena',channel:'Instagram',format:'Imagen',date:'2026-12-01T10:00',status:'Borrador',asset:''},400);
+ assert.equal(sql.prepare("SELECT COUNT(*) n FROM posts WHERE org_id='org_otra'").get().n,1,'El post ajeno sigue intacto');
+ assert.equal(sql.prepare("SELECT title FROM posts WHERE id='x-post'").get().title,'Post ajeno');
+ assert.equal(sql.prepare("SELECT body FROM comments WHERE id='x-comment'").get().body,'Comentario ajeno');
+ assert.equal(sql.prepare("SELECT name FROM clients WHERE id='x-client'").get().name,'Marca ajena');
+ assert.equal(sql.prepare("SELECT COUNT(*) n FROM key_dates WHERE id='x-date'").get().n,1);
+ // Lo creado desde org_blau lleva su org_id.
+ assert.equal(sql.prepare("SELECT COUNT(*) n FROM posts WHERE org_id<>'org_blau' AND id<>'x-post'").get().n,0);
+ assert.equal(sql.prepare("SELECT COUNT(*) n FROM clients WHERE org_id<>'org_blau' AND id<>'x-client'").get().n,0);
+ sql.exec("DELETE FROM buffer_jobs WHERE post_id='x-post';DELETE FROM reviews WHERE id='x-review';DELETE FROM comments WHERE id='x-comment';DELETE FROM key_dates WHERE id='x-date';DELETE FROM posts WHERE id='x-post';DELETE FROM clients WHERE id='x-client'");
+ console.log('Passed: data from another agency is invisible and untouchable from this one (lists, export, edit, comment, review, delete, reassign and key dates).');
+}
