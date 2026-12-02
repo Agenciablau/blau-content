@@ -104,6 +104,8 @@ export async function integrationApi(request:Request,env:Env,user:User):Promise<
 
 async function scheduleStory(env:Env,post:any,client:any,job:any,body:any):Promise<Response>{
  const db=env.DB!,org:string=post.org_id;
+ // Buffer y Drive son, por ahora, los de Blau: ninguna otra agencia los usa aunque tenga envíos en cola.
+ if(org!==DEFAULT_ORG)return fail('Las integraciones aún no están disponibles para esta agencia.',403);
   if(client.archived||post.status!=='Aprobado'||post.no_buffer||!sendsToBuffer(post.channel,post.format))return fail('Esta publicación no se envía a Buffer.');const service=serviceOf(post.channel),linkedin=service==='linkedin';
   if(body.updated_at!==post.updated_at)return fail('La publicación cambió. Actualiza antes de enviarla.',409);
   if(job&&job.state!=='queued')return fail('Esta publicación ya tiene un envío registrado. Revisa su estado para evitar duplicados.',409);

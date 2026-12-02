@@ -41,7 +41,7 @@ export function normalizeMaterial(rawMaterial:unknown,rawDate:unknown,postDate:s
 export function readSelection(v:unknown):Selection|null{
  const s=parseJson<any>(v,null);
  if(!s||typeof s!=='object'||!Array.isArray(s.options))return null;
- return {mode:s.mode==='client'?'client':'team',ask_link:!!s.ask_link,explanation:String(s.explanation??''),label:String(s.label??''),question:String(s.question??''),pick:Number(s.pick)||1,allow_add:!!s.allow_add,deadline:String(s.deadline??''),options:(s.options as any[]).map(o=>({...o,link:typeof o?.link==='string'?o.link:''})) as Option[],final:Array.isArray(s.final)?s.final:[],answered_at:String(s.answered_at??'')};
+ return {mode:s.mode==='client'?'client':'team',ask_link:!!s.ask_link,explanation:String(s.explanation??''),label:String(s.label??''),question:String(s.question??''),pick:Number(s.pick)||1,allow_add:!!s.allow_add,deadline:String(s.deadline??''),options:(s.options as any[]).map(o=>({...o,link:typeof o?.link==='string'&&/^https?:\/\//i.test(o.link)?o.link:''})) as Option[],final:Array.isArray(s.final)?s.final:[],answered_at:String(s.answered_at??'')};
 }
 /** El equipo explica la idea y, si hace falta, propone elementos a elegir (productos, temas, titulares…) con la etiqueta que quiera. Los que añadió el cliente se conservan. Devuelve null si no hay ni explicación ni elementos. */
 export function normalizeSelection(raw:any,current:Selection|null,newId:()=>string):Selection|null{
