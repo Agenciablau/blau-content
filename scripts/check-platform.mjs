@@ -36,7 +36,7 @@ assert.equal((await call(admin,{action:'createAgency',name:'Otra',owner_email:'n
 r=await call(admin,{action:'createAgency',name:'Estudio Nandu',owner_email:'otro@example.com'});assert.equal(r.status,200);
 assert.equal(sql.prepare('SELECT slug FROM organizations WHERE id=?').get(r.body.id).slug,'estudio-nandu-2');
 // Listado
-const list=await get(admin);assert.equal(list.status,200);const row=list.body.agencies.find(a=>a.id===id);
+let list=await get(admin);assert.equal(list.status,200);const row=list.body.agencies.find(a=>a.id===id);
 assert.equal(row.owner_email,'duena@example.com');assert.equal(row.plan_id,'essential');assert.equal(row.people,1);assert.ok(list.body.plans.some(p=>p.id==='agency'));
 // Cambiar plan y estado
 assert.equal((await call(admin,{action:'updateAgency',id,plan_id:'agency',status:'active'})).status,200);
@@ -52,4 +52,24 @@ assert.equal((await call(admin,{action:'updateAgency',id,status:'active'})).stat
 assert.equal((await call(admin,{action:'updateAgency',id:'org_blau',status:'suspended'})).status,400);
 assert.equal((await call(admin,{action:'updateAgency',id:'org_blau',plan_id:'agency_pro'})).status,200);
 assert.equal((await call(admin,{action:'nada'})).status,400);
-console.log('Plataforma: acceso, alta de agencias, plan, estado y suspensión correctos.');
+// Membresías: nombres y precios de los planes, resumen, fundadores, marcas extra y prueba
+const list2=await get(admin);assert.deepEqual(list2.body.plans.filter(p=>p.id!=='trial').map(p=>p.name),['Basic','Pro','Business']);
+assert.deepEqual(list2.body.plans.find(p=>p.id==='agency').limits.price,{list:29,founder:19,extra_brand:7});
+const mine=list2.body.agencies.find(a=>a.id===id);assert.equal(mine.sub_status,'active');assert.equal(mine.monthly,29);assert.equal(mine.limits.brands,3);assert.equal(mine.founder,false);
+assert.equal(list2.body.agencies.find(a=>a.id==='org_blau').monthly,0);assert.equal(list2.body.agencies.find(a=>a.id==='org_blau').internal,true);
+assert.equal(list2.body.summary.mrr,29);assert.equal(list2.body.summary.paying,1);assert.equal(list2.body.summary.founder_quota,10);
+assert.ok(Math.abs(Date.parse(sql.prepare('SELECT trial_ends_at FROM subscriptions WHERE org_id=?').get(r.body.id).trial_ends_at)-Date.now()-14*864e5)<60000,'La prueba nueva dura 14 días');
+assert.equal((await call(admin,{action:'updateSubscription',id,founder:true,extra_brands:2,note:'Primera fundadora'})).status,200);
+let m2=(await get(admin)).body;let row2=m2.agencies.find(a=>a.id===id);assert.equal(row2.founder,true);assert.equal(row2.monthly,19+2*7);assert.equal(row2.note,'Primera fundadora');assert.equal(m2.summary.founders,1);
+assert.equal((await call(admin,{action:'updateSubscription',id,extra_brands:-1})).status,400);assert.equal((await call(admin,{action:'updateSubscription',id,extra_brands:99})).status,400);
+assert.equal((await call(admin,{action:'updateSubscription',id})).status,400);assert.equal((await call('equipo@example.com',{action:'updateSubscription',id,founder:false})).status,403);
+assert.equal((await call(admin,{action:'updateSubscription',id:'org_nope',founder:true})).status,404);
+// Ampliar la prueba solo en prueba; el cupo de fundadores se acaba en 10
+assert.equal((await call(admin,{action:'updateSubscription',id,extend_trial_days:7})).status,409);
+const other=(await get(admin)).body.agencies.find(a=>a.id===r.body.id);assert.equal((await call(admin,{action:'updateSubscription',id:other.id,extend_trial_days:7})).status,200);
+const t0=Date.parse(sql.prepare('SELECT trial_ends_at FROM subscriptions WHERE org_id=?').get(other.id).trial_ends_at);assert.ok(Math.abs(t0-Date.now()-21*864e5)<60000,'La prueba se amplía 7 días');
+assert.equal((await call(admin,{action:'updateSubscription',id:other.id,extend_trial_days:0})).status,400);
+for(let i=0;i<9;i++){const x=await call(admin,{action:'createAgency',name:'Fundadora '+i,owner_email:`f${i}@example.com`});assert.equal(x.status,200);assert.equal((await call(admin,{action:'updateSubscription',id:x.body.id,founder:true})).status,200);}
+assert.equal((await call(admin,{action:'updateSubscription',id:other.id,founder:true})).status,409);
+assert.equal((await call(admin,{action:'updateSubscription',id,founder:false})).status,200);assert.equal((await call(admin,{action:'updateSubscription',id:other.id,founder:true})).status,200);
+console.log('Plataforma: acceso, alta de agencias, plan, estado, suspensión y membresías correctos.');
