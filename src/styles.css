@@ -827,3 +827,6 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 .auth-clerk-title{animation-delay:.05s}.auth-clerk-sub{animation-delay:.12s}.auth-clerk-input{animation-delay:.2s}.auth-clerk-primary{animation-delay:.3s}.auth-clerk-social{animation-delay:.4s}.auth-note{animation-delay:.5s}
 .auth-right{animation:auth-img 1s ease-out both}.auth-card{animation:auth-slide .8s cubic-bezier(.2,.7,.2,1) .9s both}
 @media(prefers-reduced-motion:reduce){.auth-logo,.auth-clerk-title,.auth-clerk-sub,.auth-clerk-social,.auth-clerk-input,.auth-clerk-primary,.auth-note,.auth-right,.auth-card{animation:none}}
+.auth-left{align-items:center;justify-content:center}.auth-form{margin:0;padding:0 18px;max-width:440px;display:flex;flex-direction:column;align-items:center}
+.auth-logo{width:120px;margin:0 auto 28px}.auth-form .cl-rootBox,.auth-form .cl-cardBox,.auth-form .cl-card,.auth-clerk-root,.auth-clerk-box,.auth-clerk-card{overflow:visible!important;max-width:100%}
+.auth-clerk-box,.auth-clerk-card{padding-inline:2px}.auth-clerk-title{text-align:center}.auth-clerk-sub{text-align:center}.auth-note{text-align:center}
