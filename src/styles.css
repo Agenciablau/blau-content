@@ -820,3 +820,10 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 .auth-right{position:relative;border-radius:24px;overflow:hidden;background:#0a1236 url(/login-fondo.svg) center/cover;display:flex;align-items:flex-end;justify-content:flex-end;padding:28px}
 .auth-card{position:relative;max-width:300px;padding:18px 20px;border-radius:22px;background:#ffffff38;border:1px solid #ffffff55;backdrop-filter:blur(14px);color:#fff;display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.6}.auth-card b{font-size:15px}
 @media(max-width:800px){.auth-split{grid-template-columns:1fr;padding:0}.auth-right{display:none}.auth-left{padding:28px 22px}}
+@keyframes auth-in{from{opacity:0;filter:blur(10px);transform:translateY(14px)}to{opacity:1;filter:blur(0);transform:none}}
+@keyframes auth-img{from{opacity:0;filter:blur(18px);transform:scale(1.04)}to{opacity:1;filter:blur(0);transform:none}}
+@keyframes auth-slide{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.auth-logo,.auth-clerk-title,.auth-clerk-sub,.auth-clerk-social,.auth-clerk-input,.auth-clerk-primary,.auth-note{animation:auth-in .7s cubic-bezier(.2,.7,.2,1) both}
+.auth-clerk-title{animation-delay:.05s}.auth-clerk-sub{animation-delay:.12s}.auth-clerk-input{animation-delay:.2s}.auth-clerk-primary{animation-delay:.3s}.auth-clerk-social{animation-delay:.4s}.auth-note{animation-delay:.5s}
+.auth-right{animation:auth-img 1s ease-out both}.auth-card{animation:auth-slide .8s cubic-bezier(.2,.7,.2,1) .9s both}
+@media(prefers-reduced-motion:reduce){.auth-logo,.auth-clerk-title,.auth-clerk-sub,.auth-clerk-social,.auth-clerk-input,.auth-clerk-primary,.auth-note,.auth-right,.auth-card{animation:none}}
