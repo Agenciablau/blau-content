@@ -4,12 +4,14 @@ const statusName:Record<string,string>={trial:'Prueba',active:'Activa',suspended
 const inviteNote:Record<string,string>={sent:'Le hemos enviado la invitación por correo.',exists:'Ya tenía cuenta: puede entrar con su correo.',off:'Invitación por correo desactivada: avísale tú.',failed:'No se pudo enviar la invitación: avísale tú.'};
 /** Panel de plataforma: agencias, su dueño, plan y estado. Solo para el administrador de la plataforma. */
 export default function Platform(){
- const [data,setData]=useState<any>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[form,setForm]=useState({name:'',owner_email:'',owner_name:'',plan_id:'trial'});
+ const [tab,setTab]=useState('Agencias'),[open,setOpen]=useState(''),[data,setData]=useState<any>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[form,setForm]=useState({name:'',owner_email:'',owner_name:'',plan_id:'trial'});
  async function load(){const r=await fetch('/api/platform',{cache:'no-store'}),d:any=await r.json();if(!r.ok)throw Error(d.error);setData(d);}
  useEffect(()=>{load().catch(e=>setError(e.message));},[]);
  async function send(body:any,ok:(d:any)=>string){setBusy(true);setError('');setNotice('');try{const r=await fetch('/api/platform',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d:any=await r.json();if(!r.ok)throw Error(d.error);await load();setNotice(ok(d));return true;}catch(e:any){setError(e.message);return false;}finally{setBusy(false);}}
  const plans=(data?.plans??[]).map((p:any)=><option key={p.id} value={p.id}>{p.name}</option>);
- return <section className="table-panel platform-panel">
+ const tabs=<div className="platform-tabs" role="tablist">{['Agencias','Membresías','Planes'].map(t=><button key={t} role="tab" aria-selected={tab===t} className={tab===t?'on':''} onClick={()=>setTab(t)}>{t}</button>)}</div>;
+ if(tab!=='Agencias')return <section className="table-panel platform-panel">{tabs}{error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="form-note" role="status">{notice}</p>}{data&&(tab==='Planes'?<PlansCatalog plans={data.plans}/>:<Memberships data={data} open={open} setOpen={setOpen} busy={busy} send={send}/>)}</section>;
+ return <section className="table-panel platform-panel">{tabs}
   <h2>Agencias</h2><p>Crea agencias con su dueño, cambia su plan o suspende el acceso. Al crearla, el dueño recibe la invitación y entra como administrador de su agencia.</p>
   {error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="form-note" role="status">{notice}</p>}
   <form className="platform-new" onSubmit={async e=>{e.preventDefault();if(await send({action:'createAgency',...form},d=>'Agencia creada. '+(inviteNote[d.invite]??'')))setForm({name:'',owner_email:'',owner_name:'',plan_id:form.plan_id});}}>
@@ -27,4 +29,43 @@ export default function Platform(){
     <td>{a.clients}</td><td>{a.people}</td><td>{String(a.created_at).slice(0,10)}</td></tr>)}
   </tbody></table></div>}
  </section>;
+}
+
+const eur=(n:number)=>(Number.isInteger(n)?String(n):n.toFixed(2).replace('.',','))+' €';
+const subName:Record<string,string>={trialing:'Prueba',active:'Al día',past_due:'Impago',paused:'Suspendida',canceled:'Cancelada'};
+const day=(s?:string)=>s?String(s).slice(0,10):'—';
+const left=(s?:string)=>s?Math.max(0,Math.ceil((Date.parse(s)-Date.now())/864e5)):null;
+function Bar({used,max,label}:{used:number;max:number|null;label:string}){const pct=max?Math.min(100,Math.round(used/max*100)):0;return <div className="plat-use"><div><b>{label}</b><span>{used} / {max??'∞'}</span></div><div className={'plat-bar'+(max&&used>=max?' full':max&&pct>=67?' warn':'')} aria-hidden="true"><i style={{width:pct+'%'}}/></div></div>;}
+const gb=(mb:number|null|undefined)=>mb==null?'Sin límite':mb>=1000?mb/1000+' GB':mb+' MB';
+function Memberships({data,open,setOpen,busy,send}:any){
+ const s=data.summary,a=data.agencies.find((x:any)=>x.id===open);
+ return <>
+  <h2>Membresías</h2><p>Plan, precio, uso y estado de cobro de cada agencia. Los límites se muestran pero todavía no se aplican.</p>
+  <div className="plat-kpis"><div><small>Ingreso mensual</small><b>{eur(s.mrr)}</b><span>{s.paying} agencias de pago</span></div><div><small>En prueba</small><b>{s.trial}</b></div><div><small>Cupo de fundadores</small><b>{s.founders} / {s.founder_quota}</b></div><div><small>Requieren atención</small><b className={s.attention?'warn':''}>{s.attention}</b><span>impago o al límite</span></div></div>
+  {a?<Detail a={a} back={()=>setOpen('')} busy={busy} send={send} plans={data.plans}/>:<div className="table-scroll"><table className="members-table"><thead><tr><th>Agencia</th><th>Plan</th><th>Precio</th><th>Marcas</th><th>Equipo</th><th>Estado de cobro</th><th>Próximo cobro</th></tr></thead><tbody>
+   {data.agencies.map((x:any)=>{const brands=x.limits.brands==null?null:x.limits.brands+x.extra_brands;return <tr key={x.id}><td><button className="link-btn" onClick={()=>setOpen(x.id)}><strong>{x.name}</strong></button><br/><small>{x.owner_email||'Sin dueño'}</small></td>
+    <td>{x.plan_name??'Sin plan'}{x.founder&&<> <span className="chip apro">Fundador</span></>}</td><td>{x.internal?'Interna':x.monthly?eur(x.monthly):'—'}</td>
+    <td className={brands!=null&&x.clients>=brands?'plat-over':''}>{x.clients} / {brands??'∞'}</td><td className={x.limits.team!=null&&x.people>=x.limits.team?'plat-over':''}>{x.people} / {x.limits.team??'∞'}</td>
+    <td>{x.internal?'Interna':subName[x.sub_status]??'—'}{x.sub_status==='trialing'&&left(x.trial_ends_at)!=null&&<><br/><small>{left(x.trial_ends_at)} días</small></>}</td><td>{x.sub_status==='trialing'?day(x.trial_ends_at):day(x.current_period_end)}</td></tr>;})}
+  </tbody></table></div>}</>;
+}
+function Detail({a,back,busy,send,plans}:any){
+ const brands=a.limits.brands==null?null:a.limits.brands+a.extra_brands,price=a.limits.price??{};
+ return <div className="plat-detail"><button className="link-btn" onClick={back}>‹ Membresías</button>
+  <h3>{a.name}</h3>
+  <p>{a.plan_name??'Sin plan'}{a.founder&&' · precio de fundador'}{a.monthly?` · ${eur(a.monthly)} al mes`:''}{a.sub_status==='trialing'&&` · prueba hasta el ${day(a.trial_ends_at)}`}</p>
+  <div className="plat-limits"><Bar label="Marcas" used={a.clients} max={brands}/><Bar label="Equipo" used={a.people} max={a.limits.team??null}/><div className="plat-use"><div><b>Archivos</b><span>{gb(a.limits.storage_mb)}</span></div></div></div>
+  <div className="plat-actions">
+   <button className="secondary-btn" disabled={busy||a.internal} onClick={()=>send({action:'updateSubscription',id:a.id,extra_brands:a.extra_brands+1},()=>'Marca extra añadida.')}>Añadir marca extra{price.extra_brand?` (+${eur(price.extra_brand)})`:''}</button>
+   {a.extra_brands>0&&<button className="secondary-btn" disabled={busy} onClick={()=>send({action:'updateSubscription',id:a.id,extra_brands:a.extra_brands-1},()=>'Marca extra quitada.')}>Quitar una marca extra ({a.extra_brands})</button>}
+   {a.sub_status==='trialing'&&<button className="secondary-btn" disabled={busy} onClick={()=>send({action:'updateSubscription',id:a.id,extend_trial_days:7},()=>'Prueba ampliada 7 días.')}>Ampliar la prueba 7 días</button>}
+   {price.founder!=null&&!a.internal&&<button className="secondary-btn" disabled={busy} onClick={()=>send({action:'updateSubscription',id:a.id,founder:!a.founder},()=>a.founder?'Descuento de fundador quitado.':'Descuento de fundador aplicado.')}>{a.founder?'Quitar descuento de fundador':`Aplicar descuento de fundador (${eur(price.founder)} en vez de ${eur(price.list)})`}</button>}
+  </div>
+  <label>Nota interna<textarea key={a.id+(a.note??'')} defaultValue={a.note??''} maxLength={500} rows={3} onBlur={e=>{if(e.target.value!==(a.note??''))send({action:'updateSubscription',id:a.id,note:e.target.value},()=>'Nota guardada.');}}/></label>
+ </div>;
+}
+function PlansCatalog({plans}:any){
+ const rows:[string,(p:any)=>string][]=[['Precio de lista al mes',p=>p.limits.price?eur(p.limits.price.list):'—'],['Precio de fundador',p=>p.limits.price?eur(p.limits.price.founder):'—'],['Marca extra',p=>p.limits.price?eur(p.limits.price.extra_brand):'—'],['Marcas incluidas',p=>String(p.limits.brands??'Sin límite')],['Personas del equipo',p=>String(p.limits.team??'Sin límite')],['Archivos',p=>gb(p.limits.storage_mb)],['Colaboradores',p=>p.limits.collaborators?'Sí':'No'],['Buffer y Drive propios',p=>p.limits.buffer?'Sí':'No']];
+ return <><h2>Planes</h2><p>Catálogo de planes tal como está en la base de datos. Los cambios de precio o de límites se hacen por ahora con una migración; los suscritos conservan lo que contrataron.</p>
+  <div className="table-scroll"><table className="members-table"><thead><tr><th/>{plans.map((p:any)=><th key={p.id}>{p.name}</th>)}</tr></thead><tbody>{rows.map(([l,f])=><tr key={l}><td>{l}</td>{plans.map((p:any)=><td key={p.id}>{f(p)}</td>)}</tr>)}</tbody></table></div></>;
 }
