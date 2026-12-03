@@ -823,12 +823,13 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 @keyframes auth-in{from{opacity:0;filter:blur(10px);transform:translateY(14px)}to{opacity:1;filter:blur(0);transform:none}}
 @keyframes auth-img{from{opacity:0;filter:blur(18px);transform:scale(1.04)}to{opacity:1;filter:blur(0);transform:none}}
 @keyframes auth-slide{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
-.auth-logo,.auth-clerk-title,.auth-clerk-sub,.auth-clerk-social,.auth-clerk-input,.auth-clerk-primary,.auth-note{animation:auth-in .7s cubic-bezier(.2,.7,.2,1) both}
-.auth-clerk-title{animation-delay:.05s}.auth-clerk-sub{animation-delay:.12s}.auth-clerk-input{animation-delay:.2s}.auth-clerk-primary{animation-delay:.3s}.auth-clerk-social{animation-delay:.4s}.auth-note{animation-delay:.5s}
+.auth-form .cl-rootBox,.auth-note{animation:auth-fade .35s ease both}
 .auth-right{animation:auth-img 1s ease-out both}.auth-card{animation:auth-slide .8s cubic-bezier(.2,.7,.2,1) .9s both}
-@media(prefers-reduced-motion:reduce){.auth-logo,.auth-clerk-title,.auth-clerk-sub,.auth-clerk-social,.auth-clerk-input,.auth-clerk-primary,.auth-note,.auth-right,.auth-card{animation:none}}
+@media(prefers-reduced-motion:reduce){.auth-form .cl-rootBox,.auth-note,.auth-right,.auth-card{animation:none}.auth-skeleton i{animation:none}}
 .auth-left{align-items:center;justify-content:center}.auth-form{margin:0;padding:0 18px;max-width:440px;display:flex;flex-direction:column;align-items:center}
 .auth-logo{width:120px;margin:0 auto 28px}.auth-form .cl-rootBox,.auth-form .cl-cardBox,.auth-form .cl-card,.auth-clerk-root,.auth-clerk-box,.auth-clerk-card{overflow:visible!important;max-width:100%}
 .auth-clerk-box,.auth-clerk-card{padding-inline:2px}.auth-clerk-title{text-align:center}.auth-clerk-sub{text-align:center}.auth-note{text-align:center}
 .auth-slats{position:absolute;inset:0}.auth-right{pointer-events:none}.auth-card{pointer-events:auto}.auth-card{z-index:1}
-.auth-loading{color:#62899d;font-size:13px;text-align:center;animation:auth-in .7s ease both;min-height:260px;display:flex;align-items:center;justify-content:center}
+@keyframes auth-fade{from{opacity:0}to{opacity:1}}
+@keyframes auth-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.auth-skeleton{width:100%;max-width:400px;min-height:330px;display:flex;flex-direction:column;gap:18px;padding-top:6px}.auth-skeleton i{display:block;border-radius:14px;background:#eef2f6;animation:auth-pulse 1.4s ease-in-out infinite}.auth-skeleton i:nth-child(1){height:38px;width:55%;align-self:center}.auth-skeleton i:nth-child(2){height:44px}.auth-skeleton i:nth-child(3){height:44px}.auth-skeleton i:nth-child(4){height:44px;background:#d9e0e8}

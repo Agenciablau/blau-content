@@ -17,7 +17,7 @@ function Gate({children}:{children:ReactNode}){
   return()=>{live=false;};
  },[isLoaded,isSignedIn]);
  if(mode==='app')return <>{children}</>;
- return <Split>{mode==='signin'?(new URLSearchParams(window.location.search).has('__clerk_ticket')?<SignUp routing="hash"/>:<SignIn routing="hash"/>):<p className="auth-loading" role="status">Cargando…</p>}</Split>;
+ return <Split>{mode==='signin'?(new URLSearchParams(window.location.search).has('__clerk_ticket')?<SignUp routing="hash"/>:<SignIn routing="hash"/>):<div className="auth-skeleton" role="status" aria-label="Cargando"><i/><i/><i/><i/></div>}</Split>;
 }
 export function AuthGate({publishableKey,children}:{publishableKey:string;children:ReactNode}){
  return <ClerkProvider publishableKey={publishableKey} localization={esES} appearance={brand} telemetry={false} afterSignOutUrl="/"><Gate>{children}</Gate></ClerkProvider>;
