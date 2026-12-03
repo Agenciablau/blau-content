@@ -823,9 +823,9 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 @keyframes auth-in{from{opacity:0;filter:blur(10px);transform:translateY(14px)}to{opacity:1;filter:blur(0);transform:none}}
 @keyframes auth-img{from{opacity:0;filter:blur(18px);transform:scale(1.04)}to{opacity:1;filter:blur(0);transform:none}}
 @keyframes auth-slide{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
-.auth-form .cl-rootBox,.auth-note{animation:auth-fade .35s ease both}
-.auth-right{animation:auth-img 1s ease-out both}.auth-card{animation:auth-slide .8s cubic-bezier(.2,.7,.2,1) .9s both}
-@media(prefers-reduced-motion:reduce){.auth-form .cl-rootBox,.auth-note,.auth-right,.auth-card{animation:none}.auth-skeleton i{animation:none}}
+.auth-note{animation:auth-fade .35s ease both}
+.auth-card{animation:auth-slide .8s cubic-bezier(.2,.7,.2,1) .9s both}
+@media(prefers-reduced-motion:reduce){.auth-note,.auth-card{animation:none}.auth-slot-form,.auth-slats canvas{transition:none!important}.auth-skeleton i{animation:none}}
 .auth-left{align-items:center;justify-content:center}.auth-form{margin:0;padding:0 18px;max-width:440px;display:flex;flex-direction:column;align-items:center}
 .auth-logo{width:120px;margin:0 auto 28px}.auth-form .cl-rootBox,.auth-form .cl-cardBox,.auth-form .cl-card,.auth-clerk-root,.auth-clerk-box,.auth-clerk-card{overflow:visible!important;max-width:100%}
 .auth-clerk-box,.auth-clerk-card{padding-inline:2px}.auth-clerk-title{text-align:center}.auth-clerk-sub{text-align:center}.auth-note{text-align:center}
@@ -833,3 +833,6 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 @keyframes auth-fade{from{opacity:0}to{opacity:1}}
 @keyframes auth-pulse{0%,100%{opacity:.55}50%{opacity:1}}
 .auth-skeleton{width:100%;max-width:400px;min-height:330px;display:flex;flex-direction:column;gap:18px;padding-top:6px}.auth-skeleton i{display:block;border-radius:14px;background:#eef2f6;animation:auth-pulse 1.4s ease-in-out infinite}.auth-skeleton i:nth-child(1){height:38px;width:55%;align-self:center}.auth-skeleton i:nth-child(2){height:44px}.auth-skeleton i:nth-child(3){height:44px}.auth-skeleton i:nth-child(4){height:44px;background:#d9e0e8}
+
+.auth-slot{position:relative;width:100%;display:grid}.auth-slot>*{grid-area:1/1}.auth-slot-form{opacity:0;transition:opacity .35s ease}.auth-slot.ready .auth-slot-form{opacity:1}.auth-slot .auth-skeleton{pointer-events:none}
+.auth-slats canvas{animation:auth-fade .6s ease both}
