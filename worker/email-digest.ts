@@ -68,7 +68,7 @@ export type DigestResult={audience:'team'|'client';sent:number;error:string};
 export async function sendDigests(env:Env,now=new Date(),manual=false,only?:string):Promise<DigestResult[]>{
  const db=env.DB,results:DigestResult[]=[];if(!db||!env.BREVO_API_KEY||!env.EMAIL_FROM){if(manual)throw new Error('Configura BREVO_API_KEY y EMAIL_FROM en Cloudflare.');return results;}
  const {hour,slot,weekend}=madridSlot(now),due=(['team','client'] as const).filter(a=>manual||schedule[a].includes(hour)&&!(a==='client'&&weekend));if(!due.length)return results;
- const orgs=only?[{id:only,name:(await db.prepare('SELECT name FROM organizations WHERE id=?').bind(only).first<any>())?.name??''}]:((await db.prepare('/*sistema*/SELECT id,name FROM organizations WHERE deleted_at IS NULL ORDER BY created_at,id').all<any>()).results??[]);
+ const orgs=only?[{id:only,name:(await db.prepare('SELECT name FROM organizations WHERE id=?').bind(only).first<any>())?.name??''}]:((await db.prepare("/*sistema*/SELECT id,name FROM organizations WHERE deleted_at IS NULL AND status<>'suspended' ORDER BY created_at,id").all<any>()).results??[]);
  for(const {id:org,name:brand} of orgs){
  const o=await ownerOf(db,org);if(!o)continue;const w={email:o.email as string,owner_name:(o.name??'') as string};
  const link=env.APP_ORIGIN??'',to=now.toISOString();

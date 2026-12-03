@@ -90,5 +90,6 @@ console.log('Passed: clients without the social section receive no post digests.
  assert.equal(sql.prepare("SELECT COUNT(*) n FROM email_digests WHERE slot='team:2032-01-05 22:00' AND org_id IN ('org_blau','org_dos')").get().n,2,'Cada agencia guarda su propia franja');
  sql.exec("UPDATE posts SET updated_at='2032-01-05T22:00:00.000Z:v2' WHERE id='dp1'");got.length=0;await sendDigests(env,new Date('2032-01-06T09:00:00Z'));assert.deepEqual(got.filter(s=>s.to.endsWith('@dos.com')).map(s=>s.to),['cliente@dos.com']);
  got.length=0;await sendDigests(env,new Date('2032-01-06T11:00:00Z'),true,'org_dos');assert.ok(got.every(s=>s.to.endsWith('@dos.com')),'El envío manual solo toca la agencia que lo pide');
- console.log('Passed: each agency gets its own digests with its name, data and slots; manual sends stay in the requesting agency.');
+ sql.exec("UPDATE organizations SET status='suspended' WHERE id='org_dos'");sql.exec("UPDATE posts SET updated_at='2032-01-06T20:00:00.000Z:v3' WHERE id='dp1'");got.length=0;await sendDigests(env,new Date('2032-01-06T21:00:00Z'));assert.ok(got.every(s=>!s.to.endsWith('@dos.com')),'Una agencia suspendida no recibe resúmenes');sql.exec("UPDATE organizations SET status='trial' WHERE id='org_dos'");
+ console.log('Passed: each agency gets its own digests with its name, data and slots; manual sends stay in the requesting agency; suspended agencies get none.');
 }
