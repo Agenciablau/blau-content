@@ -831,3 +831,4 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 .auth-logo{width:120px;margin:0 auto 28px}.auth-form .cl-rootBox,.auth-form .cl-cardBox,.auth-form .cl-card,.auth-clerk-root,.auth-clerk-box,.auth-clerk-card{overflow:visible!important;max-width:100%}
 .auth-clerk-box,.auth-clerk-card{padding-inline:2px}.auth-clerk-title{text-align:center}.auth-clerk-sub{text-align:center}.auth-note{text-align:center}
 .auth-slats{position:absolute;inset:0}.auth-right{pointer-events:none}.auth-card{pointer-events:auto}.auth-card{z-index:1}
+.auth-loading{color:#62899d;font-size:13px;text-align:center;animation:auth-in .7s ease both;min-height:260px;display:flex;align-items:center;justify-content:center}
