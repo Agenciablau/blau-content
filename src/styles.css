@@ -837,3 +837,5 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 .auth-logo{width:120px;margin:0 auto 28px}.auth-form .cl-rootBox,.auth-form .cl-cardBox,.auth-form .cl-card,.auth-clerk-root,.auth-clerk-box,.auth-clerk-card{overflow:visible!important;max-width:100%}
 .auth-clerk-box,.auth-clerk-card{padding-inline:2px}.auth-clerk-title{text-align:center}.auth-clerk-sub{text-align:center}.auth-note{text-align:center}
 .auth-slats{position:absolute;inset:0}.auth-right{pointer-events:none}.auth-card{pointer-events:auto}.auth-card{z-index:1}
+
+.app-shell .goal-wrap{margin:0 0 20px}.app-shell .goal-wrap .goal-cards{margin:8px 0 0}.count-toggle{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:#eceef1;margin-top:8px}.count-toggle button{border:0;background:transparent;border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;color:#3f454d;cursor:pointer}.count-toggle button.active{background:#fff;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}
