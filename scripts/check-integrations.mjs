@@ -7,7 +7,7 @@ async function module(file){const bundle=await build({entryPoints:[file],bundle:
 const {integrationApi,processStoryQueue,cleanupMedia}=await module('worker/integrations.ts'),{createWorkspaceApi}=await module('worker/workspace.ts'),{madridToUtc,bufferState}=await module('shared/buffer-scheduling.ts');
 assert.equal(madridToUtc('2030-01-15T10:00'),'2030-01-15T09:00:00.000Z');assert.equal(madridToUtc('2030-07-15T10:00'),'2030-07-15T08:00:00.000Z');assert.throws(()=>madridToUtc('2026-03-29T02:30'));assert.throws(()=>madridToUtc('2026-10-25T02:30'));assert.throws(()=>madridToUtc('2030-02-31T10:00'));
 assert.equal(bufferState({status:'sent',schedulingType:'notification',notificationStatus:'notified'}),'notification_sent');assert.equal(bufferState({status:'sent',schedulingType:'notification',notificationStatus:'markedAsPublished'}),'sent');
-const {normalizeClientProfile}=await module('shared/client-profile.ts');const {monthlyCommitmentProgress}=await module('shared/monthly-commitments.ts');
+const {normalizeClientProfile}=await module('shared/client-profile.ts');const {monthlyCommitmentProgress,approvedStatuses}=await module('shared/monthly-commitments.ts');
 assert.equal(normalizeClientProfile({monthly_goals:{feed:10}}).monthly_goals.feed,10);
 for(const bad of [-1,1.5,10001,'10'])assert.throws(()=>normalizeClientProfile({monthly_goals:{feed:bad}}));
 const goalClients=[{id:'a',goals:{feed:2,stories:1,email:null,linkedin:0}},{id:'b',goals:{feed:2,stories:null,email:1,linkedin:null}}];
@@ -16,6 +16,7 @@ const goalProgress=monthlyCommitmentProgress(goalClients,goalPosts,'2030-07');as
 for(const status of ['Idea','Borrador','En revisión','Cambios solicitados','Aprobado','Planificado','Publicado']){
  const scheduled={client_id:'a',channel:'Instagram',format:'Reel',date:'2030-07-15T10:00',status};
  assert.equal(monthlyCommitmentProgress(goalClients,[scheduled],'2030-07')[0].planned,1);
+ assert.equal(monthlyCommitmentProgress(goalClients,[scheduled],'2030-07',approvedStatuses)[0].planned,approvedStatuses.includes(status)?1:0);
  assert.equal(monthlyCommitmentProgress(goalClients,[{...scheduled,date:''}],'2030-07')[0].planned,0);
  assert.equal(monthlyCommitmentProgress(goalClients,[{...scheduled,date:'2030-08-01T10:00'}],'2030-07')[0].planned,0);
 }
