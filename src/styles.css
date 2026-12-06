@@ -848,6 +848,6 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 .send-fly-text{transition:transform .3s ease-in-out}
 .send-fly:active:not(:disabled){transform:scale(.95)}
 @keyframes send-fly-bob{from{transform:translateY(.1em)}to{transform:translateY(-.1em)}}
-@media(hover:hover){.send-fly:hover:not(:disabled) .send-fly-icon i{animation:send-fly-bob .6s ease-in-out infinite alternate}.send-fly:hover:not(:disabled) .send-fly-icon svg{transform:translateX(9em) rotate(45deg) scale(1.1)}.send-fly:hover:not(:disabled) .send-fly-text{transform:translateX(12em)}}
+@media(hover:hover){.send-fly:hover:not(:disabled) .send-fly-icon i{animation:send-fly-bob .6s ease-in-out infinite alternate}.send-fly:hover:not(:disabled) .send-fly-icon svg{transform:translateX(6em) rotate(45deg) scale(1.1)}.send-fly:hover:not(:disabled) .send-fly-text{transform:translateX(8em)}}
 .send-fly.sending .send-fly-icon i{animation:send-fly-bob .6s ease-in-out infinite alternate}
 @media(prefers-reduced-motion:reduce){.send-fly,.send-fly *{animation:none!important;transition:none!important}.send-fly:hover .send-fly-icon svg,.send-fly:hover .send-fly-text{transform:none!important}}
