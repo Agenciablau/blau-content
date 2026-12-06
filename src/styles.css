@@ -676,7 +676,7 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 .day-agenda-empty{margin:0;font-size:13px;color:var(--blau-muted)}
 
 .app-shell .legend{display:none}
-.view-calendar .monthly-commitments,.view-calendar .goal-cards,.view-calendar .page-heading p{display:none}
+.view-calendar .monthly-commitments,.view-calendar .page-heading p{display:none}
 }
 @media(max-width:360px){.tab-item{font-size:10px}.tab-bar{left:8px;right:8px}}
 @media(prefers-reduced-motion:reduce){.tab-ind,.tab-item .tab-icon{transition:none}.tab-ind.go{animation:none}}
