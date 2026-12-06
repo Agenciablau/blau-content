@@ -179,10 +179,10 @@ html body .app-shell .pj-tabs>button[aria-selected="true"] .pj-tabn{background:r
 /* Barra del móvil: en Calendario se estrecha y aparece el botón «+» a su lado */
 @media(max-width:979px){
 html body .tab-bar{transition:right .5s cubic-bezier(.34,1.56,.64,1)}
-html body .tab-bar:has(~ .mobile-fab.on){right:calc(12px + 64px + 10px)}
-html body .mobile-fab{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:64px;height:64px;z-index:15;background:linear-gradient(180deg,rgba(19,219,251,.9),rgba(8,184,224,.95));-webkit-backdrop-filter:saturate(1.8) blur(12px);backdrop-filter:saturate(1.8) blur(12px);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 24px rgba(19,219,251,.4);opacity:0;transform:scale(.3);pointer-events:none;transition:transform .5s cubic-bezier(.34,1.56,.64,1),opacity .25s}
+html body .tab-bar:has(~ .mobile-fab.on){right:calc(12px + 70px + 10px)}
+html body .mobile-fab{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:70px;height:70px;padding:0;line-height:0;z-index:15;background:linear-gradient(180deg,rgba(19,219,251,.9),rgba(8,184,224,.95));-webkit-backdrop-filter:saturate(1.8) blur(12px);backdrop-filter:saturate(1.8) blur(12px);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 24px rgba(19,219,251,.4);opacity:0;transform:scale(.3);pointer-events:none;transition:transform .5s cubic-bezier(.34,1.56,.64,1),opacity .25s}
 html body .mobile-fab.on{opacity:1;transform:scale(1);pointer-events:auto;transition-delay:.08s}
-html body .mobile-fab svg{filter:drop-shadow(0 1px 1px rgba(0,54,128,.25))}
+html body .mobile-fab svg{display:block;width:29px;height:29px;flex:none;filter:drop-shadow(0 1px 1px rgba(0,54,128,.25))}
 }
 @media(max-width:979px) and (prefers-reduced-motion:reduce){html body .tab-bar,html body .mobile-fab{transition:none}}
 /* Contadores de la barra lateral: azul Blau y número centrado */
@@ -214,10 +214,11 @@ html body .app-shell .day.sel .day-header>span:first-child{display:inline-flex;a
 /* Botón flotante «Nueva publicación» (escritorio, Calendario). Basado en Uiverse.io by vinodjangid07 - MIT License; en azul Blau y forma de píldora */
 html body .fab-new{display:none}
 @media(min-width:980px){
-html body .fab-new{display:flex;align-items:center;justify-content:flex-start;position:fixed;right:28px;bottom:28px;z-index:15;width:48px;height:48px;padding:0;border:0;border-radius:980px;overflow:hidden;cursor:pointer;background:var(--ap-cyan);color:#003680;font-family:inherit;box-shadow:0 6px 20px rgba(19,219,251,.45);transition:width .3s,transform .15s}
-html body .fab-new .fab-sign{flex:none;width:48px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:500;line-height:1}
-html body .fab-new .fab-text{white-space:nowrap;font-size:14px;font-weight:600;opacity:0;padding-right:20px;transition:opacity .3s}
-html body .fab-new:hover,html body .fab-new:focus-visible{width:196px}
+html body .fab-new{display:flex;align-items:center;justify-content:flex-start;position:fixed;right:28px;bottom:28px;z-index:15;width:53px;height:53px;padding:0;line-height:0;border:0;border-radius:980px;overflow:hidden;cursor:pointer;background:var(--ap-cyan);color:#003680;font-family:inherit;box-shadow:0 6px 20px rgba(19,219,251,.45);transition:width .3s,transform .15s}
+html body .fab-new .fab-sign{flex:none;width:53px;height:53px;display:flex;align-items:center;justify-content:center}
+html body .fab-new .fab-sign svg{display:block}
+html body .fab-new .fab-text{white-space:nowrap;font-size:15px;line-height:1;font-weight:600;opacity:0;padding-right:22px;transition:opacity .3s}
+html body .fab-new:hover,html body .fab-new:focus-visible{width:216px}
 html body .fab-new:hover .fab-text,html body .fab-new:focus-visible .fab-text{opacity:1}
 html body .fab-new:active{transform:translate(2px,2px)}
 }
