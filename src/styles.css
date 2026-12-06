@@ -846,11 +846,11 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 .modal-overlay .primary.send-fly{gap:.3em;overflow:hidden;transition:background .2s,transform .2s}
 
 .send-fly-icon,.send-fly-text{display:block}
-.send-fly-text{transition:transform .3s ease-in-out}
+.send-fly-text{transition:transform .3s ease-in-out,opacity .3s ease-in-out}
 .send-fly-icon i{display:block;font-style:normal}
 .send-fly-icon svg{display:block;transform-origin:center center;transition:transform .3s ease-in-out}
 .modal-overlay .primary.send-fly:active:not(:disabled){transform:scale(.95)}
 @keyframes send-fly-bob{from{transform:translateY(.1em)}to{transform:translateY(-.1em)}}
-@media(hover:hover){.send-fly:hover:not(:disabled) .send-fly-icon i{animation:send-fly-bob .6s ease-in-out infinite alternate}.send-fly:hover:not(:disabled) .send-fly-icon svg{transform:translateX(2em) rotate(45deg) scale(1.1)}.send-fly:hover:not(:disabled) .send-fly-text{transform:translateX(6em)}}
+@media(hover:hover){.send-fly:hover:not(:disabled) .send-fly-icon i{animation:send-fly-bob .6s ease-in-out infinite alternate}.send-fly:hover:not(:disabled) .send-fly-icon svg{transform:translateX(2em) rotate(45deg) scale(1.1)}.send-fly:hover:not(:disabled) .send-fly-text{transform:translateX(2.5em);opacity:0}}
 .send-fly.sending .send-fly-icon i{animation:send-fly-bob .6s ease-in-out infinite alternate}
-@media(prefers-reduced-motion:reduce){.send-fly,.send-fly *{animation:none!important;transition:none!important}.send-fly:hover .send-fly-icon svg,.send-fly:hover .send-fly-text{transform:none!important}}
+@media(prefers-reduced-motion:reduce){.send-fly,.send-fly *{animation:none!important;transition:none!important}.send-fly:hover .send-fly-icon svg,.send-fly:hover .send-fly-text{transform:none!important;opacity:1!important}}
