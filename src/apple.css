@@ -211,3 +211,14 @@ html body .app-shell .day.today .day-header>span:first-child{background:transpar
 @media(max-width:979px){
 html body .app-shell .day.sel .day-header>span:first-child{display:inline-flex;align-items:center;justify-content:center;width:30px!important;height:30px!important;min-width:0!important;padding:0!important;flex:none;border-radius:50%!important;background:#003680!important;color:#fff!important;font-weight:700;transition:background .2s}
 }
+/* Botón flotante «Nueva publicación» (escritorio, Calendario). Basado en Uiverse.io by vinodjangid07 - MIT License; en azul Blau y forma de píldora */
+html body .fab-new{display:none}
+@media(min-width:980px){
+html body .fab-new{display:flex;align-items:center;justify-content:flex-start;position:fixed;right:28px;bottom:28px;z-index:15;width:48px;height:48px;padding:0;border:0;border-radius:980px;overflow:hidden;cursor:pointer;background:var(--ap-cyan);color:#003680;font-family:inherit;box-shadow:0 6px 20px rgba(19,219,251,.45);transition:width .3s,transform .15s}
+html body .fab-new .fab-sign{flex:none;width:48px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:500;line-height:1}
+html body .fab-new .fab-text{white-space:nowrap;font-size:14px;font-weight:600;opacity:0;padding-right:20px;transition:opacity .3s}
+html body .fab-new:hover,html body .fab-new:focus-visible{width:196px}
+html body .fab-new:hover .fab-text,html body .fab-new:focus-visible .fab-text{opacity:1}
+html body .fab-new:active{transform:translate(2px,2px)}
+}
+@media(prefers-reduced-motion:reduce){html body .fab-new,html body .fab-new .fab-text{transition:none}}
