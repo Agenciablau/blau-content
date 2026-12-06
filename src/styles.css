@@ -843,13 +843,14 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 /* From Uiverse.io by adamgiebl - https://uiverse.io/adamgiebl/smart-moth-68
    MIT License, Copyright (c) adamgiebl (Adam Giebl)
    Adaptado al botón de enviar publicación (.send-fly). */
-.modal-overlay .primary.send-fly{display:inline-flex;align-items:center;justify-content:center;gap:.45em;overflow:hidden;transition:transform .2s,background .2s}
+.modal-overlay .primary.send-fly{font-family:inherit;font-size:20px;font-weight:400;background:royalblue;color:#fff;padding:.7em 1em .7em .9em;display:flex;align-items:center;justify-content:flex-start;gap:0;min-height:0;min-width:0;border:none;border-radius:16px;box-shadow:none;overflow:hidden;white-space:nowrap;transition:all .2s;cursor:pointer}
+.modal-overlay .primary.send-fly:hover:not(:disabled){background:royalblue;color:#fff}
 .send-fly-icon,.send-fly-text{display:block}
+.send-fly-text{margin-left:.3em;transition:all .3s ease-in-out}
 .send-fly-icon i{display:block;font-style:normal}
-.send-fly-icon svg{display:block;transform-origin:center;transition:transform .3s ease-in-out}
-.send-fly-text{transition:transform .3s ease-in-out}
-.send-fly:active:not(:disabled){transform:scale(.95)}
+.send-fly-icon svg{display:block;transform-origin:center center;transition:transform .3s ease-in-out}
+.modal-overlay .primary.send-fly:active:not(:disabled){transform:scale(.95)}
 @keyframes send-fly-bob{from{transform:translateY(.1em)}to{transform:translateY(-.1em)}}
-@media(hover:hover){.send-fly:hover:not(:disabled) .send-fly-icon i{animation:send-fly-bob .6s ease-in-out infinite alternate}.send-fly:hover:not(:disabled) .send-fly-icon svg{transform:translateX(6em) rotate(45deg) scale(1.1)}.send-fly:hover:not(:disabled) .send-fly-text{transform:translateX(8em)}}
+@media(hover:hover){.send-fly:hover:not(:disabled) .send-fly-icon i{animation:send-fly-bob .6s ease-in-out infinite alternate}.send-fly:hover:not(:disabled) .send-fly-icon svg{transform:translateX(1.2em) rotate(45deg) scale(1.1)}.send-fly:hover:not(:disabled) .send-fly-text{transform:translateX(5em)}}
 .send-fly.sending .send-fly-icon i{animation:send-fly-bob .6s ease-in-out infinite alternate}
 @media(prefers-reduced-motion:reduce){.send-fly,.send-fly *{animation:none!important;transition:none!important}.send-fly:hover .send-fly-icon svg,.send-fly:hover .send-fly-text{transform:none!important}}
