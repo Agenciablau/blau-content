@@ -840,7 +840,9 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 
 .app-shell .goal-wrap{margin:0 0 20px}.app-shell .goal-wrap .goal-cards{margin:8px 0 0}.count-pill{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;margin-top:8px;padding:4px;border-radius:999px;background:#fff;box-shadow:0 0 0 1px #cfd9e1}.count-pill>i{position:absolute;left:4px;top:4px;bottom:4px;width:calc(50% - 4px);border-radius:999px;background:#13dbfb;transition:transform .42s cubic-bezier(.34,1.45,.64,1)}.count-pill.right>i{transform:translateX(100%)}.count-pill button{position:relative;z-index:1;border:0;background:transparent;border-radius:999px;padding:6px 16px;font:inherit;font-size:13px;font-weight:600;white-space:nowrap;color:var(--blau-ink);cursor:pointer;transition:color .42s ease}.count-pill button.active{color:var(--blau-ink)}.count-pill button:focus-visible{outline:2px solid var(--blau-navy);outline-offset:2px}@media(prefers-reduced-motion:reduce){.count-pill>i,.count-pill button{transition-duration:.16s}}
 
-/* Botón «Guardar publicación»: avión de papel (adaptado de Uiverse.io, adamgiebl) */
+/* From Uiverse.io by adamgiebl - https://uiverse.io/adamgiebl/smart-moth-68
+   MIT License, Copyright (c) adamgiebl (Adam Giebl)
+   Adaptado al botón de enviar publicación (.send-fly). */
 .modal-overlay .primary.send-fly{display:inline-flex;align-items:center;justify-content:center;gap:.45em;overflow:hidden;transition:transform .2s,background .2s}
 .send-fly-icon,.send-fly-text{display:block}
 .send-fly-icon i{display:block;font-style:normal}
