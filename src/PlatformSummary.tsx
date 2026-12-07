@@ -1,7 +1,5 @@
 import {useEffect,useState} from 'react';
 const dn=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'],fmt=(n:number,d=1)=>Number.isInteger(n)?String(n):n.toFixed(d).replace('.',','),pct=(a:number,b:number)=>b?Math.round(a/b*100)+' %':'—';
-const stateName:Record<string,string>={queued:'En cola',sent:'Enviado',scheduled:'Programado',sending:'Enviando',failed:'Fallido',error:'Error',uncertain:'Por confirmar',cancelled:'Cancelado',done:'Hecho'};
-const colName:Record<string,string>={todo:'Por hacer',doing:'En curso',review:'En revisión',done:'Hecho'};
 function Bars({rows,color='#13dbfb',unit=''}:{rows:{label:string;n:number;note?:string}[];color?:string;unit?:string}){
  const max=Math.max(1,...rows.map(r=>r.n));
  return rows.length?<div className="ps-bars">{rows.map(r=><div key={r.label} className="ps-bar-row"><span>{r.label}</span><div className="ps-bar-track"><i style={{width:Math.max(2,r.n/max*100)+'%',background:color}}/></div><b>{r.n}{unit}</b>{r.note&&<small>{r.note}</small>}</div>)}</div>:<p className="ps-empty">Sin datos en este periodo.</p>;
@@ -16,7 +14,7 @@ export default function PlatformSummary(){
  useEffect(()=>{setD(null);fetch('/api/platform?stats=1&days='+days,{cache:'no-store'}).then(async r=>{const j:any=await r.json();if(!r.ok)throw Error(j.error);setD(j);setError('');}).catch(e=>setError(e.message));},[days]);
  const approved=d?.reviews?.find((r:any)=>r.decision==='Aprobado')?.n??0,changes=d?.reviews?.find((r:any)=>r.decision==='Cambios solicitados')?.n??0;
  const top=d?.byChannel?.[0],topFormat=d?.byFormat?.[0],active=d?.orgs?.filter((o:any)=>o.posts>0).length??0;
- const tasks=Object.fromEntries((d?.tasks??[]).map((t:any)=>[t.k,t.n])),maxDay=Math.max(1,...(d?.series??[]).map((s:any)=>Math.max(s.reel,s.story)));
+ const maxDay=Math.max(1,...(d?.series??[]).map((s:any)=>Math.max(s.reel,s.story)));
  return <section className="ps-summary">
   <div className="ps-head"><div><h2>Resumen</h2><p>Estadísticas de todas las agencias. Solo cifras: nunca se muestran textos, títulos ni nombres de clientes.</p></div>
    <div className="platform-tabs" role="tablist" aria-label="Periodo">{[7,30,90].map(n=><button key={n} role="tab" aria-selected={days===n} className={days===n?'on':''} onClick={()=>setDays(n)}>{n} días</button>)}</div></div>
@@ -44,10 +42,6 @@ export default function PlatformSummary(){
     <div className="ps-card"><h3>A qué hora se publica</h3><p className="ps-sub">Hora de publicación (Madrid).</p><Cols rows={d.hours.map((h:any)=>({k:String(h.h),n:h.n}))} label={k=>k}/></div>
     <div className="ps-card"><h3>Qué día de la semana</h3><p className="ps-sub">Contenidos aprobados, programados o publicados.</p><Cols color="#0b2a5b" rows={d.weekdays.map((w:any)=>({k:String(w.w),n:w.n}))} label={k=>dn[+k]}/></div>
     <div className="ps-card"><h3>Estado del contenido</h3><p className="ps-sub">Dónde está cada pieza ahora.</p><Bars rows={d.statuses.map((s:any)=>({label:s.status,n:s.n}))}/></div>
-    <div className="ps-card"><h3>Revisión y envío</h3><p className="ps-sub">Aprobaciones, cambios y envíos a Buffer.</p>
-     <Bars rows={[{label:'Aprobados',n:approved},{label:'Cambios solicitados',n:changes},{label:'Comentarios',n:d.comments},...d.buffer.map((b:any)=>({label:'Buffer · '+(stateName[b.state]??b.state),n:b.n}))]}/></div>
-    <div className="ps-card"><h3>Proyectos</h3><p className="ps-sub">{d.projects} proyectos activos. Tareas por columna (total).</p><Bars color="#0b2a5b" rows={Object.keys(colName).filter(k=>tasks[k]).map(k=>({label:colName[k],n:tasks[k]}))}/></div>
-    <div className="ps-card"><h3>Plataforma y formato</h3><p className="ps-sub">Las combinaciones más usadas.</p><Bars rows={d.channelFormat.slice(0,8).map((c:any)=>({label:c.channel+' · '+c.format,n:c.n}))}/></div>
    </div>
    <div className="ps-card"><h3>Por agencia</h3><div className="table-scroll"><table className="members-table"><thead><tr><th>Agencia</th><th>Marcas</th><th>Contenidos</th><th>Aprobados o publicados</th><th>Reels</th><th>Historias</th><th>Último publicado</th></tr></thead><tbody>
     {d.orgs.map((o:any)=><tr key={o.id}><td><strong>{o.name}</strong>{o.status==='suspended'&&<> <span className="chip camb">Suspendida</span></>}</td><td>{o.clients}</td><td>{o.posts}</td><td>{o.live}</td><td>{o.reels}</td><td>{o.stories}</td><td>{o.last_post??'—'}</td></tr>)}</tbody></table></div></div>
