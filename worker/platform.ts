@@ -1,6 +1,7 @@
 import type {Env,User} from './types';
 import {DEFAULT_ORG} from './org';
 import {inviteClerk} from './clerk-invite';
+import {platformStats} from './platform-stats';
 const fail=(error:string,status=400)=>Response.json({error},{status});
 const statuses=['trial','active','suspended'],subStatus:Record<string,string>={trial:'trialing',active:'active',suspended:'paused'};
 const emailOk=(e:string)=>/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(e);
@@ -16,6 +17,7 @@ export async function platformApi(request:Request,env:Env,user:User):Promise<Res
  const db=env.DB!;if(!await isPlatform(env,user.email))return fail('Solo la plataforma puede gestionar agencias.',403);
  if(request.method==='GET'){
   if(new URL(request.url).searchParams.has('check'))return Response.json({ok:true});
+  if(new URL(request.url).searchParams.has('stats'))return Response.json(await platformStats(env,Number(new URL(request.url).searchParams.get('days'))||30));
   const plans=((await db.prepare('SELECT id,name,limits FROM plans WHERE active=1 ORDER BY rowid').all<any>()).results??[]).map(p=>({id:p.id,name:p.name,limits:parseJson(p.limits)}));
   const byPlan=new Map(plans.map(p=>[p.id,p]));
   const agencies=((await db.prepare(`/*sistema*/SELECT o.id,o.name,o.slug,o.status,o.created_at,s.plan_id,p.name plan_name,s.status sub_status,s.founder,s.extra_brands,s.trial_ends_at,s.note,s.limits_override,
