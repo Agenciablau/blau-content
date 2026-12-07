@@ -22,6 +22,8 @@ export async function platformStats(env:Env,daysRaw:number){
   (SELECT COUNT(*) FROM posts p WHERE p.org_id=o.id AND ${R} AND p.status IN (${IN}) AND p.format='Historia') stories,
   (SELECT MAX(substr(p.date,1,10)) FROM posts p WHERE p.org_id=o.id AND p.status IN (${IN}) AND substr(p.date,1,10)<=?) last_post
   FROM organizations o WHERE o.deleted_at IS NULL ORDER BY posts DESC,o.name`,...rng,...rng,...LIVE,...rng,...LIVE,...rng,...LIVE,...LIVE,to);
+ const p0=shift(from,-days),p1=shift(from,-1),pr=[p0,p1],[prev]=await q(`SELECT SUM(p.status IN (${IN})) live,COUNT(*) total,SUM(p.status IN (${IN}) AND p.format='Reel') reels,SUM(p.status IN (${IN}) AND p.format='Historia') stories FROM posts p WHERE ${R}`,...LIVE,...LIVE,...LIVE,...pr);
+ const heat=await q(`SELECT CAST(strftime('%w',substr(p.date,1,10)) AS INTEGER) w,CAST(substr(p.date,12,2) AS INTEGER) h,COUNT(*) n FROM posts p WHERE ${R} AND p.status IN (${IN}) AND length(p.date)>=13 GROUP BY w,h`,...rng,...LIVE);
  const reviews=await q("SELECT r.decision,COUNT(*) n FROM reviews r WHERE substr(r.created_at,1,10) BETWEEN ? AND ? AND r.decision IN ('Aprobado','Cambios solicitados') GROUP BY r.decision",...rng);
  const [cl]=await q("SELECT COUNT(*) n FROM clients c WHERE c.archived=0");
  const series:any[]=[],map=new Map(dailyRows.map(r=>[r.d+'|'+r.format,r.n]));
@@ -29,5 +31,5 @@ export async function platformStats(env:Env,daysRaw:number){
  const sum=(k:string)=>series.reduce((n,s)=>n+s[k],0),hourSeries=Array.from({length:24},(_,h)=>({h,n:hours.find(x=>x.h===h)?.n??0})),wk=Array.from({length:7},(_,i)=>({w:(i+1)%7,n:weekdays.find(x=>x.w===(i+1)%7)?.n??0}));
  return {days,from,to,total:tot?.n??0,live:tot?.live??0,upcoming:up?.n??0,clients:cl?.n??0,
   perDay:{reels:sum('reel')/days,stories:sum('story')/days,carousels:sum('carousel')/days,images:sum('image')/days},
-  byChannel,byFormat,series,hours:hourSeries,weekdays:wk,statuses,orgs,reviews};
+  byChannel,byFormat,series,heat,prev:{total:prev?.total??0,live:prev?.live??0,reels:prev?.reels??0,stories:prev?.stories??0},hours:hourSeries,weekdays:wk,statuses,orgs,reviews};
 }
