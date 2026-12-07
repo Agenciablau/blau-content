@@ -11,7 +11,7 @@ export default function PlatformShell({user,onExit}:{user:string;onExit:()=>void
  const [section,setSection]=useState('Agencias'),[more,setMore]=useState(false);
  const nav=(s:typeof sections[number])=><button key={s.name} className={section===s.name?'active':''} onClick={()=>{setSection(s.name);setMore(false);}}><s.icon size={18}/>{s.name}</button>;
  const groups=['GESTIÓN','SISTEMA'];
- return <div className="app-shell ps-shell"><aside className="sidebar ps-side"><div className="brand brand-v2"><img className="brand-mark-img" src="/blau-logo.png" alt="Blau" width="360" height="160"/><span>CONTENT</span></div><span className="ps-badge">PLATAFORMA</span>
+ return <div className="app-shell ps-shell"><div className="ps-float"><AdminSwitch on={true} onChange={on=>{if(!on)onExit();}}/></div><aside className="sidebar ps-side"><div className="brand brand-v2"><img className="brand-mark-img" src="/blau-logo.png" alt="Blau" width="360" height="160"/><span>CONTENT</span></div><span className="ps-badge">PLATAFORMA</span>
   {groups.map(g=><div className="nav-block" key={g}><div className="nav-label">{g}</div><nav>{sections.filter(s=>s.group===g).map(nav)}</nav></div>)}
   <div className="sidebar-bottom"><div className="profile"><span className="avatar">{user.slice(0,1).toUpperCase()}</span><div>{user}<br/><small>Equipo de plataforma</small></div></div></div></aside>
   <div className="main"><header className="topbar"><div><span className="ps-badge ps-badge-top">PLATAFORMA</span><b>{section}</b></div><div className="topbar-right"><AdminSwitch on={true} onChange={on=>{if(!on)onExit();}}/></div></header>
