@@ -72,4 +72,16 @@ assert.equal((await call(admin,{action:'updateSubscription',id:other.id,extend_t
 for(let i=0;i<9;i++){const x=await call(admin,{action:'createAgency',name:'Fundadora '+i,owner_email:`f${i}@example.com`});assert.equal(x.status,200);assert.equal((await call(admin,{action:'updateSubscription',id:x.body.id,founder:true})).status,200);}
 assert.equal((await call(admin,{action:'updateSubscription',id:other.id,founder:true})).status,409);
 assert.equal((await call(admin,{action:'updateSubscription',id,founder:false})).status,200);assert.equal((await call(admin,{action:'updateSubscription',id:other.id,founder:true})).status,200);
+// Estadísticas agregadas de todas las agencias (solo cifras)
+{const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid'}).format(new Date()),ins=sql.prepare('INSERT INTO posts(id,client_id,title,copy,channel,format,date,status,asset,updated_at,org_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)');
+sql.prepare("INSERT INTO clients(id,name,color,org_id) VALUES('st-a','Marca A','#fff','org_blau'),('st-b','Marca B','#000',?)").run(id);
+ins.run('s1','st-a','Secreto','texto privado','Instagram','Reel',today+'T10:00','Publicado','','x','org_blau');ins.run('s2','st-a','T2','','Instagram','Historia',today+'T10:30','Planificado','','x','org_blau');
+ins.run('s3','st-a','T3','','LinkedIn','Imagen',today+'T16:00','Idea','','x','org_blau');ins.run('s4','st-b','T4','','Instagram','Historia',today+'T10:00','Aprobado','','x',id);
+ins.run('s5','st-b','Antigua','','Instagram','Reel','2020-01-01T10:00','Publicado','','x',id);
+const r=await platformApi(new Request('https://app.test/api/platform?stats=1&days=7'),env,{email:admin});assert.equal(r.status,200);const s=await r.json();
+assert.equal(s.days,7);assert.equal(s.total,4);assert.equal(s.live,3);assert.equal(s.series.length,7);assert.equal(s.series[6].reel,1);assert.equal(s.series[6].story,2);
+assert.deepEqual(s.byChannel.map(c=>[c.channel,c.n]),[['Instagram',3],['LinkedIn',1]]);assert.equal(s.hours[10].n,3);assert.ok(Math.abs(s.perDay.stories-2/7)<1e-9);
+assert.equal(s.orgs.find(o=>o.id===id).posts,1);assert.equal(s.orgs.find(o=>o.id==='org_blau').reels,1);assert.ok(!JSON.stringify(s).includes('Secreto')&&!JSON.stringify(s).includes('privado'),'las estadísticas no incluyen títulos ni textos');
+assert.equal((await platformApi(new Request('https://app.test/api/platform?stats=1'),env,{email:'equipo@example.com'})).status,403);
+assert.equal((await (await platformApi(new Request('https://app.test/api/platform?stats=1&days=9999'),env,{email:admin})).json()).days,30);}
 console.log('Plataforma: acceso, alta de agencias, plan, estado, suspensión y membresías correctos.');
