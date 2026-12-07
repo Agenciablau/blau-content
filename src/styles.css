@@ -874,3 +874,5 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 /* En escritorio la barra superior está oculta: el interruptor Admin flota arriba a la derecha */
 .ps-float{display:none}
 @media(min-width:980px){.ps-float{display:block;position:fixed;top:12px;right:28px;z-index:20;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.06),0 2px 10px rgba(0,0,0,.08);border-radius:980px;padding:8px 16px}}
+/* El interruptor Admin queda fijo arriba en todas las páginas: en móvil la barra superior que lo contiene también se fija */
+@media(max-width:979px){html body .app-shell .topbar{position:sticky;top:0;z-index:15}}
