@@ -908,7 +908,7 @@ html body .app-shell .ps-side .profile>div,html body .app-shell .ps-side .profil
 .psd-card{background:#fff;border-radius:22px;padding:20px 22px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 20px rgba(11,42,91,.06);animation:psd-in .5s ease both;min-width:0}
 .psd-card-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}.psd-card h3{margin:0;font-size:16px;letter-spacing:-.3px}.psd-card-h p{margin:3px 0 0;font-size:12px;color:#86868b}.psd-empty{color:#86868b;font-size:13px}
 .psd-legend{display:flex;gap:14px;font-size:12px;color:#3a3a3c}.psd-legend i,.psd-stack-l i,.psd-donut li i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
-.psd-chart{position:relative}.psd-chart svg{width:100%;height:auto;display:block;cursor:crosshair}.psd-axis{font-size:11px;fill:#86868b;font-family:inherit}
+.psd-chart{position:relative}.psd-chart svg{width:100%;height:auto;display:block}.psd-dcol circle{transition:opacity .15s}.psd-chart svg:hover .psd-dcol:not(.on) circle{opacity:.45}.psd-axis{font-size:11px;fill:#86868b;font-family:inherit}
 .psd-tip{position:absolute;top:6px;transform:translateX(-50%);background:rgba(29,29,31,.92);color:#fff;border-radius:12px;padding:8px 12px;font-size:12px;display:flex;flex-direction:column;gap:3px;pointer-events:none;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.25)}.psd-tip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}.psd-tip em{font-style:normal;font-weight:700;margin-left:6px}
 .psd-donut{display:flex;align-items:center;gap:22px;flex-wrap:wrap}.psd-donut svg{width:170px;height:170px;flex:none}.psd-donut-n{font-size:30px;font-weight:700;fill:#1d1d1f;letter-spacing:-1px}.psd-seg{transition:stroke-dasharray .8s ease}
 .psd-donut ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;flex:1;min-width:150px}.psd-donut li{display:flex;align-items:center;font-size:13px}.psd-donut li span{flex:1}.psd-donut li b{margin-right:10px}.psd-donut li small{color:#86868b;min-width:38px;text-align:right}
@@ -925,3 +925,6 @@ html body .app-shell .ps-side .profile>div,html body .app-shell .ps-side .profil
 @keyframes psd-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes psd-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes psd-shim{to{background-position:-200% 0}}
 @media(max-width:979px){.psd-grid{grid-template-columns:1fr}.psd-hero{padding:20px}.psd-hero h3{font-size:21px}.psd-hero-r{gap:20px}}
 @media(prefers-reduced-motion:reduce){.psd *{animation:none!important;transition:none!important}}
+
+.psd-dots{display:grid;gap:3px}.psd-dots i{display:block;aspect-ratio:1;border-radius:50%;background:rgba(118,118,128,.16);animation:psd-pop .5s ease both}.psd-dots-st{gap:4px}.psd-dots-st i:not([style]){background:rgba(118,118,128,.1)}
+@keyframes psd-pop{from{transform:scale(.3);opacity:0}to{transform:scale(1)}}

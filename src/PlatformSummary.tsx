@@ -33,21 +33,16 @@ function Kpi({icon:Icon,label,value,digits=0,suffix='',cur,prev,spark,color=CY,n
 function niceMax(m:number){return Math.max(4,Math.ceil(m/2)*2);}
 function Area({series}:{series:any[]}){
  const W=840,H=280,L=34,R=10,T=14,B=28,n=series.length,[hover,setHover]=useState<number|null>(null);
- const max=niceMax(Math.max(1,...series.map(s=>Math.max(s.reel,s.story)))),x=(i:number)=>L+i*((W-L-R)/Math.max(1,n-1)),y=(v:number)=>T+(H-T-B)*(1-v/max);
- const pts=(k:string)=>series.map((s,i)=>[x(i),y(s[k])]),base=y(0);
- const line=(k:string)=>smooth(pts(k)),area=(k:string)=>`${line(k)} L${x(n-1)},${base} L${x(0)},${base} Z`;
- const ticks=[0,.5,1].map(t=>Math.round(max*t));
- const idx=(e:React.MouseEvent<SVGSVGElement>)=>{const r=e.currentTarget.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*W;return Math.max(0,Math.min(n-1,Math.round((px-L)/((W-L-R)/Math.max(1,n-1)))));};
- const hs=hover!==null?series[hover]:null;
- return <div className="psd-chart"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Reels e Historias por día" onMouseMove={e=>setHover(idx(e))} onMouseLeave={()=>setHover(null)}>
-  <defs><linearGradient id="gReel" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={CY} stopOpacity=".38"/><stop offset="1" stopColor={CY} stopOpacity="0"/></linearGradient><linearGradient id="gStory" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={NV} stopOpacity=".22"/><stop offset="1" stopColor={NV} stopOpacity="0"/></linearGradient></defs>
-  {ticks.map(t=><g key={t}><line x1={L} x2={W-R} y1={y(t)} y2={y(t)} stroke="rgba(60,60,67,.1)" strokeDasharray={t?'3 5':''}/><text x={L-8} y={y(t)+4} textAnchor="end" className="psd-axis">{t}</text></g>)}
-  {series.map((s,i)=>i%Math.ceil(n/8)===0&&<text key={s.d} x={x(i)} y={H-8} textAnchor="middle" className="psd-axis">{short(s.d)}</text>)}
-  <path d={area('story')} fill="url(#gStory)"/><path d={line('story')} fill="none" stroke={NV} strokeWidth="2.5" strokeLinecap="round"/>
-  <path d={area('reel')} fill="url(#gReel)"/><path d={line('reel')} fill="none" stroke={CY} strokeWidth="2.5" strokeLinecap="round"/>
-  {hover!==null&&<g><line x1={x(hover)} x2={x(hover)} y1={T} y2={base} stroke="rgba(60,60,67,.3)"/><circle cx={x(hover)} cy={y(hs.reel)} r="5" fill="#fff" stroke={CY} strokeWidth="2.5"/><circle cx={x(hover)} cy={y(hs.story)} r="5" fill="#fff" stroke={NV} strokeWidth="2.5"/></g>}
+ const max=niceMax(Math.max(1,...series.map(s=>Math.max(s.reel,s.story)))),rows=Math.min(10,max),unit=max/rows,cw=(W-L-R)/n,rh=(H-T-B)/rows,r=Math.max(1.2,Math.min(cw/4-.6,rh/2-1.4,6)),cx=(i:number)=>L+cw*(i+.5),cy=(k:number)=>H-B-rh*(k+.5);
+ const lit=(v:number)=>v?Math.max(1,Math.round(v/unit)):0,every=Math.ceil(n/8),hs=hover!==null?series[hover]:null;
+ return <div className="psd-chart"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Reels e Historias por día" onMouseLeave={()=>setHover(null)}>
+  {[0,Math.floor((rows-1)/2),rows-1].map(k=><text key={k} x={L-8} y={cy(k)+4} textAnchor="end" className="psd-axis">{fmt(Math.round((k+1)*unit*10)/10)}</text>)}
+  {series.map((s,i)=>{const lr=lit(s.reel),ls=lit(s.story);return <g key={s.d} onMouseEnter={()=>setHover(i)} className={hover===i?'psd-dcol on':'psd-dcol'}>
+   <rect x={L+cw*i} y={T} width={cw} height={H-T-B+6} fill="transparent"/>
+   {Array.from({length:rows},(_,k)=><g key={k}><circle cx={cx(i)-r-.5} cy={cy(k)} r={r} fill={k<lr?CY:'rgba(118,118,128,.16)'}/><circle cx={cx(i)+r+.5} cy={cy(k)} r={r} fill={k<ls?NV:'rgba(118,118,128,.16)'}/></g>)}
+   {i%every===0&&<text x={cx(i)} y={H-8} textAnchor="middle" className="psd-axis">{short(s.d)}</text>}</g>;})}
  </svg>
- {hs&&<div className="psd-tip" style={{left:Math.min(82,Math.max(8,x(hover!)/W*100))+'%'}}><b>{short(hs.d)}</b><span><i style={{background:CY}}/>Reels <em>{hs.reel}</em></span><span><i style={{background:NV}}/>Historias <em>{hs.story}</em></span></div>}</div>;
+ {hs&&<div className="psd-tip" style={{left:Math.min(82,Math.max(8,cx(hover!)/W*100))+'%'}}><b>{short(hs.d)}</b><span><i style={{background:CY}}/>Reels <em>{hs.reel}</em></span><span><i style={{background:NV}}/>Historias <em>{hs.story}</em></span></div>}</div>;
 }
 function Donut({rows,total}:{rows:{label:string;n:number}[];total:number}){
  const r=58,c=2*Math.PI*r;let acc=0;
@@ -56,9 +51,12 @@ function Donut({rows,total}:{rows:{label:string;n:number}[];total:number}){
   <text x="80" y="78" textAnchor="middle" className="psd-donut-n">{total}</text><text x="80" y="96" textAnchor="middle" className="psd-axis">contenidos</text></svg>
   <ul>{rows.map((x,i)=><li key={x.label}><i style={{background:pal[i%pal.length]}}/><span>{x.label}</span><b>{x.n}</b><small>{pct(x.n,total)} %</small></li>)}</ul></div>;
 }
+const DOTS=28,SDOTS=60;
+/** Fila de puntos: los primeros `n` se encienden con el color. */
+function Dots({n,color,op=1}:{n:number;color:string;op?:number}){return <div className="psd-dots" style={{gridTemplateColumns:`repeat(${DOTS},1fr)`}}>{Array.from({length:DOTS},(_,k)=><i key={k} style={k<n?{background:color,opacity:op,animationDelay:k*14+'ms'}:undefined}/>)}</div>;}
 function Ranked({rows,total}:{rows:{label:string;n:number}[];total:number}){
  const max=Math.max(1,...rows.map(r=>r.n));
- return <ul className="psd-rank">{rows.map((r,i)=><li key={r.label}><span className="psd-rank-n">{i+1}</span><div><div><b>{r.label}</b><small>{r.n} · {pct(r.n,total)} %</small></div><div className="psd-track"><i style={{width:Math.max(3,r.n/max*100)+'%',background:i===0?CY:NV,opacity:i===0?1:Math.max(.35,1-i*.16)}}/></div></div></li>)}</ul>;
+ return <ul className="psd-rank">{rows.map((r,i)=><li key={r.label}><span className="psd-rank-n">{i+1}</span><div><div><b>{r.label}</b><small>{r.n} · {pct(r.n,total)} %</small></div><Dots n={Math.max(1,Math.round(r.n/max*DOTS))} color={i===0?CY:NV} op={i===0?1:Math.max(.4,1-i*.15)}/></div></li>)}</ul>;
 }
 function Heat({heat}:{heat:{w:number;h:number;n:number}[]}){
  const m=new Map(heat.map(x=>[x.w+'-'+x.h,x.n])),max=Math.max(1,...heat.map(x=>x.n));
@@ -75,7 +73,7 @@ export default function PlatformSummary(){
  const top=d?.byChannel?.[0],topFormat=d?.byFormat?.[0],active=d?.orgs?.filter((o:any)=>o.posts>0).length??0;
  const best=d?.heat?.length?[...d.heat].sort((a:any,b:any)=>b.n-a.n)[0]:null;
  const s=(k:string)=>(d?.series??[]).map((x:any)=>x[k]),sumLive=(d?.series??[]).map((x:any)=>x.reel+x.story+x.carousel+x.image);
- const statusTotal=(d?.statuses??[]).reduce((n:number,x:any)=>n+x.n,0),orgMax=Math.max(1,...(d?.orgs??[]).map((o:any)=>o.posts));
+ const statusTotal=(d?.statuses??[]).reduce((n:number,x:any)=>n+x.n,0),stDots=(()=>{const st:any[]=d?.statuses??[],q=st.map(x=>statusTotal?x.n/statusTotal*SDOTS:0),c=q.map(Math.floor);let left=(statusTotal?SDOTS:0)-c.reduce((a:number,b:number)=>a+b,0);q.map((v,i)=>[v-c[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0&&st[i].n){c[i]++;left--;}});return st.flatMap((x,i)=>Array.from({length:c[i]},()=>statusColor[x.status]??'#8ba0bf')).concat(Array(SDOTS).fill('')).slice(0,SDOTS) as string[];})(),orgMax=Math.max(1,...(d?.orgs??[]).map((o:any)=>o.posts));
  const donut=d?(d.byChannel.length>4?[...d.byChannel.slice(0,4).map((c:any)=>({label:c.channel,n:c.n})),{label:'Otras',n:d.byChannel.slice(4).reduce((n:number,c:any)=>n+c.n,0)}]:d.byChannel.map((c:any)=>({label:c.channel,n:c.n}))):[];
  return <section className="psd">
   <div className="psd-head"><div><h2>Resumen</h2><p>Todas las agencias de un vistazo. Solo cifras: nunca se muestran textos, títulos ni nombres de clientes.</p></div>
@@ -103,7 +101,7 @@ export default function PlatformSummary(){
     <div className="psd-card"><div className="psd-card-h"><div><h3>Qué se crea</h3><p>Formatos por número de piezas.</p></div></div>{d.byFormat.length?<Ranked rows={d.byFormat.map((c:any)=>({label:c.format,n:c.n}))} total={d.total}/>:<p className="psd-empty">Sin datos en este periodo.</p>}</div>
     <div className="psd-card psd-wide"><div className="psd-card-h"><div><h3>Cuándo se publica</h3><p>Día de la semana y hora (Madrid) de los contenidos aprobados, programados o publicados.</p></div></div><Heat heat={d.heat}/></div>
     <div className="psd-card psd-wide"><div className="psd-card-h"><div><h3>Estado del contenido</h3><p>Dónde está cada pieza ahora.</p></div></div>
-     <div className="psd-stack" role="img" aria-label="Reparto por estado">{d.statuses.map((x:any)=><i key={x.status} title={`${x.status}: ${x.n}`} style={{width:pct(x.n,statusTotal)+'%',background:statusColor[x.status]??'#8ba0bf'}}/>)}</div>
+     <div className="psd-dots psd-dots-st" role="img" aria-label="Reparto por estado" style={{gridTemplateColumns:`repeat(${SDOTS},1fr)`}}>{stDots.map((c,k)=><i key={k} style={c?{background:c,animationDelay:k*14+'ms'}:undefined}/>)}</div>
      <ul className="psd-stack-l">{d.statuses.map((x:any)=><li key={x.status}><i style={{background:statusColor[x.status]??'#8ba0bf'}}/>{x.status}<b>{x.n}</b></li>)}</ul></div>
    </div>
    <div className="psd-card"><div className="psd-card-h"><div><h3>Por agencia</h3><p>Actividad de cada agencia en el periodo.</p></div></div><div className="table-scroll"><table className="psd-table"><thead><tr><th>Agencia</th><th>Marcas</th><th>Contenidos</th><th>Listos o publicados</th><th>Reels</th><th>Historias</th><th>Último publicado</th></tr></thead><tbody>
