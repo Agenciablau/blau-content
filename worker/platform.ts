@@ -24,7 +24,13 @@ export async function platformApi(request:Request,env:Env,user:User):Promise<Res
    (SELECT u.email FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=o.id AND ms.role='owner' AND ms.deleted_at IS NULL ORDER BY ms.created_at LIMIT 1) owner_email,
    (SELECT u.name FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=o.id AND ms.role='owner' AND ms.deleted_at IS NULL ORDER BY ms.created_at LIMIT 1) owner_name,
    (SELECT COUNT(*) FROM clients c WHERE c.org_id=o.id AND c.archived=0) clients,
-   (SELECT COUNT(*) FROM memberships ms WHERE ms.org_id=o.id AND ms.deleted_at IS NULL) people
+   (SELECT COUNT(*) FROM memberships ms WHERE ms.org_id=o.id AND ms.deleted_at IS NULL) people,
+   (SELECT COUNT(*) FROM memberships ms WHERE ms.org_id=o.id AND ms.deleted_at IS NULL AND ms.role='collaborator') collaborators,
+   (SELECT COUNT(*) FROM memberships ms WHERE ms.org_id=o.id AND ms.deleted_at IS NULL AND ms.role IN ('owner','admin','team')) team,
+   (SELECT COUNT(*) FROM memberships ms WHERE ms.org_id=o.id AND ms.deleted_at IS NULL AND ms.role NOT IN ('owner','admin','team','collaborator')) client_users,
+   (SELECT COUNT(*) FROM posts x WHERE x.org_id=o.id) posts,
+   (SELECT MAX(substr(x.date,1,10)) FROM posts x WHERE x.org_id=o.id) last_post,
+   (SELECT GROUP_CONCAT(oi.kind) FROM org_integrations oi WHERE oi.org_id=o.id AND oi.status='active') integrations
    FROM organizations o LEFT JOIN subscriptions s ON s.org_id=o.id LEFT JOIN plans p ON p.id=s.plan_id WHERE o.deleted_at IS NULL ORDER BY o.created_at,o.id`).all<any>()).results??[]).map(a=>{
    const plan=byPlan.get(a.plan_id),limits={...plan?.limits,...parseJson(a.limits_override)},price=limits.price??{},internal=a.id===DEFAULT_ORG;
    const monthly=internal||a.sub_status!=='active'||!price.list?0:(a.founder?price.founder:price.list)+a.extra_brands*(price.extra_brand??0);
@@ -52,9 +58,10 @@ export async function platformApi(request:Request,env:Env,user:User):Promise<Res
  }
  if(b?.action==='updateAgency'){
   const org=await db.prepare('SELECT id,status FROM organizations WHERE id=? AND deleted_at IS NULL').bind(String(b.id??'')).first<any>();if(!org)return fail('Agencia no encontrada.',404);
-  const status=b.status===undefined?org.status:String(b.status);if(!statuses.includes(status))return fail('Estado no válido.');
+  const status=b.status===undefined?org.status:String(b.status),name=b.name===undefined?null:String(b.name).trim().slice(0,80);if(name!==null&&name.length<2)return fail('Escribe el nombre de la agencia.');if(!statuses.includes(status))return fail('Estado no válido.');
   if(org.id===DEFAULT_ORG&&status!=='active')return fail('La agencia de Blau no se puede suspender ni pasar a prueba.');
-  const ops=[db.prepare('UPDATE organizations SET status=? WHERE id=?').bind(status,org.id),db.prepare('UPDATE subscriptions SET status=?,updated_at=? WHERE org_id=?').bind(subStatus[status],now,org.id)];
+  const ops=[db.prepare('UPDATE organizations SET status=?,name=COALESCE(?,name) WHERE id=?').bind(status,name,org.id)];
+  if(b.status!==undefined)ops.push(db.prepare('UPDATE subscriptions SET status=?,updated_at=? WHERE org_id=?').bind(subStatus[status],now,org.id));
   if(b.plan_id!==undefined){if(!await db.prepare('SELECT 1 FROM plans WHERE id=? AND active=1').bind(String(b.plan_id)).first())return fail('Elige un plan.');ops.push(db.prepare('UPDATE subscriptions SET plan_id=?,updated_at=? WHERE org_id=?').bind(String(b.plan_id),now,org.id));}
   await db.batch(ops);return Response.json({ok:true});
  }

@@ -43,6 +43,11 @@ assert.equal((await call(admin,{action:'updateAgency',id,plan_id:'agency',status
 assert.deepEqual({...sql.prepare('SELECT plan_id,status FROM subscriptions WHERE org_id=?').get(id)},{plan_id:'agency',status:'active'});
 assert.equal((await call(admin,{action:'updateAgency',id,status:'borrada'})).status,400);
 assert.equal((await call(admin,{action:'updateAgency',id:'org_nope',status:'active'})).status,404);
+// Barra lateral: conteos de equipo y colaboradores, y renombrar
+sql.exec("INSERT INTO users(id,email,name,created_at) VALUES('u_col','col@example.com','Col','2026-01-01')");sql.prepare("INSERT INTO memberships(id,org_id,user_id,scope,role,created_at) VALUES('m_col',?,'u_col','agency','collaborator','2026-01-01')").run(id);
+list=await get(admin);const r2=list.body.agencies.find(a=>a.id===id);assert.equal(r2.collaborators,1);assert.equal(r2.team,1);assert.equal(r2.client_users,0);assert.equal(r2.people,2);assert.equal(r2.posts,0);
+assert.equal((await call(admin,{action:'updateAgency',id,name:'Estudio Nuevo'})).status,200);assert.equal(sql.prepare('SELECT name FROM organizations WHERE id=?').get(id).name,'Estudio Nuevo');
+assert.equal((await call(admin,{action:'updateAgency',id,name:'x'})).status,400);assert.equal(sql.prepare('SELECT status FROM organizations WHERE id=?').get(id).status,'active');
 // Suspender: nadie de esa agencia entra; reactivar devuelve el acceso
 assert.equal((await call(admin,{action:'updateAgency',id,status:'suspended'})).status,200);
 assert.equal(sql.prepare('SELECT status FROM subscriptions WHERE org_id=?').get(id).status,'paused');

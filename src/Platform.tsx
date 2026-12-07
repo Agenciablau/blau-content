@@ -1,10 +1,11 @@
 import {useEffect,useState} from 'react';
+import {X} from 'lucide-react';
 import HaloSelect from './HaloSelect';
 const statusName:Record<string,string>={trial:'Prueba',active:'Activa',suspended:'Suspendida'};
 const inviteNote:Record<string,string>={sent:'Le hemos enviado la invitación por correo.',exists:'Ya tenía cuenta: puede entrar con su correo.',off:'Invitación por correo desactivada: avísale tú.',failed:'No se pudo enviar la invitación: avísale tú.'};
 /** Panel de plataforma: agencias, su dueño, plan y estado. Solo para el administrador de la plataforma. */
 export default function Platform({tab:tabProp,onTab}:{tab?:string;onTab?:(t:string)=>void}={}){
- const [tabLocal,setTab]=useState('Agencias'),tab=tabProp??tabLocal,[open,setOpen]=useState(''),[data,setData]=useState<any>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[form,setForm]=useState({name:'',owner_email:'',owner_name:'',plan_id:'trial'});
+ const [tabLocal,setTab]=useState('Agencias'),tab=tabProp??tabLocal,[open,setOpen]=useState(''),[edit,setEdit]=useState(''),[data,setData]=useState<any>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[form,setForm]=useState({name:'',owner_email:'',owner_name:'',plan_id:'trial'});
  async function load(){const r=await fetch('/api/platform',{cache:'no-store'}),d:any=await r.json();if(!r.ok)throw Error(d.error);setData(d);}
  useEffect(()=>{load().catch(e=>setError(e.message));},[]);
  async function send(body:any,ok:(d:any)=>string){setBusy(true);setError('');setNotice('');try{const r=await fetch('/api/platform',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d:any=await r.json();if(!r.ok)throw Error(d.error);await load();setNotice(ok(d));return true;}catch(e:any){setError(e.message);return false;}finally{setBusy(false);}}
@@ -22,14 +23,38 @@ export default function Platform({tab:tabProp,onTab}:{tab?:string;onTab?:(t:stri
    <label>Plan<HaloSelect value={form.plan_id} onChange={e=>setForm({...form,plan_id:e.target.value})}>{plans}</HaloSelect></label>
    <button className="primary" disabled={busy}>Crear agencia</button>
   </form>
-  {data&&<div className="table-scroll"><table className="members-table"><thead><tr><th>Agencia</th><th>Dueño</th><th>Plan</th><th>Estado</th><th>Clientes</th><th>Personas</th><th>Alta</th></tr></thead><tbody>
-   {data.agencies.map((a:any)=><tr key={a.id}><td><strong>{a.name}</strong><br/><small>{a.slug}</small></td><td>{a.owner_name||a.owner_email||'Sin dueño'}{a.owner_name&&<><br/><small>{a.owner_email}</small></>}</td>
+  {data&&<div className="table-scroll"><table className="members-table"><thead><tr><th>Agencia</th><th>Dueño</th><th>Plan</th><th>Estado</th><th>Marcas</th><th>Colaboradores</th><th>Personas</th><th>Alta</th></tr></thead><tbody>
+   {data.agencies.map((a:any)=><tr key={a.id}><td><button className="link-btn" onClick={()=>setEdit(a.id)}><strong>{a.name}</strong></button><br/><small>{a.slug}</small></td><td>{a.owner_name||a.owner_email||'Sin dueño'}{a.owner_name&&<><br/><small>{a.owner_email}</small></>}</td>
     <td><HaloSelect aria-label={`Plan de ${a.name}`} value={a.plan_id??''} disabled={busy} onChange={e=>send({action:'updateAgency',id:a.id,plan_id:e.target.value},()=>'Plan actualizado.')}>{!a.plan_id&&<option value="">Sin plan</option>}{plans}</HaloSelect></td>
     <td><HaloSelect aria-label={`Estado de ${a.name}`} value={a.status} disabled={busy} onChange={e=>{const v=e.target.value;if(v==='suspended'&&!window.confirm(`¿Suspender ${a.name}? Nadie de esa agencia podrá entrar hasta que la reactives.`))return;send({action:'updateAgency',id:a.id,status:v},()=>'Estado actualizado.');}}>{Object.entries(statusName).map(([v,l])=><option key={v} value={v}>{l}</option>)}</HaloSelect></td>
-    <td>{a.clients}</td><td>{a.people}</td><td>{String(a.created_at).slice(0,10)}</td></tr>)}
+    <td>{a.clients}</td><td>{a.collaborators}</td><td>{a.people}</td><td>{String(a.created_at).slice(0,10)}</td></tr>)}
   </tbody></table></div>}
+  {data&&edit&&data.agencies.find((a:any)=>a.id===edit)&&<AgencyDrawer a={data.agencies.find((a:any)=>a.id===edit)} plans={plans} busy={busy} send={send} onClose={()=>setEdit('')}/>}
  </section>;
 }
+
+const roleLabel=(n:number,one:string,many:string)=>n+' '+(n===1?one:many);
+const intName:Record<string,string>={buffer:'Buffer',drive:'Google Drive'};
+/** Barra lateral de una agencia: datos de la cuenta, marcas, colaboradores y edición. */
+function AgencyDrawer({a,plans,busy,send,onClose}:any){
+ const [name,setName]=useState(a.name),brands=a.limits.brands==null?null:a.limits.brands+a.extra_brands,ints=String(a.integrations||'').split(',').filter(Boolean).map(k=>intName[k]??k);
+ useEffect(()=>{const k=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();};window.addEventListener('keydown',k);return()=>window.removeEventListener('keydown',k);},[onClose]);
+ const row=(l:string,v:any)=><div className="meta-item"><div><small>{l}</small><strong>{v||'—'}</strong></div></div>;
+ return <div className="drawer-overlay" onClick={e=>{if(e.target===e.currentTarget)onClose();}}><section className="drawer plat-drawer" role="dialog" aria-modal="true" aria-labelledby="ag-title">
+  <div className="drawer-head"><span className={'badge '+(a.status==='active'?'st-ok':a.status==='suspended'?'st-bad':'')}>{statusName[a.status]??a.status}</span><button className="icon-btn" onClick={onClose} aria-label="Cerrar"><X size={22}/></button></div>
+  <h1 id="ag-title">{a.name}</h1><p className="form-note">{a.slug} · alta el {String(a.created_at).slice(0,10)}</p>
+  <div className="plat-kpis plat-drawer-kpis"><div><small>Marcas</small><b>{a.clients}{brands!=null&&<em> / {brands}</em>}</b></div><div><small>Colaboradores</small><b>{a.collaborators}</b></div><div><small>Equipo</small><b>{a.team}</b></div><div><small>Usuarios de clientes</small><b>{a.client_users}</b></div></div>
+  <h3>Cuenta</h3><div className="detail-meta">{row('Dueño',a.owner_name||a.owner_email)}{row('Correo del dueño',a.owner_email)}{row('Plan',(a.plan_name??'Sin plan')+(a.founder?' · fundador':''))}{row('Publicaciones',a.posts)}{row('Última publicación',a.last_post)}{row('Integraciones',ints.join(', ')||'Ninguna')}</div>
+  <h3>Editar</h3>
+  <form className="plat-edit" onSubmit={async e=>{e.preventDefault();await send({action:'updateAgency',id:a.id,name},()=>'Nombre guardado.');}}>
+   <label>Nombre de la agencia<input required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label>
+   <button className="secondary-btn" disabled={busy||name.trim()===a.name}>Guardar nombre</button></form>
+  <label>Plan<HaloSelect value={a.plan_id??''} disabled={busy} onChange={e=>send({action:'updateAgency',id:a.id,plan_id:e.target.value},()=>'Plan actualizado.')}>{!a.plan_id&&<option value="">Sin plan</option>}{plans}</HaloSelect></label>
+  <label>Estado<HaloSelect value={a.status} disabled={busy} onChange={e=>{const v=e.target.value;if(v==='suspended'&&!window.confirm(`¿Suspender ${a.name}? Nadie de esa agencia podrá entrar hasta que la reactives.`))return;send({action:'updateAgency',id:a.id,status:v},()=>'Estado actualizado.');}}>{Object.entries(statusName).map(([v,l])=><option key={v} value={v}>{l}</option>)}</HaloSelect></label>
+  <p className="form-note">{roleLabel(a.people,'persona con acceso','personas con acceso')} en total.</p>
+ </section></div>;
+}
+
 
 const eur=(n:number)=>(Number.isInteger(n)?String(n):n.toFixed(2).replace('.',','))+' €';
 const subName:Record<string,string>={trialing:'Prueba',active:'Al día',past_due:'Impago',paused:'Suspendida',canceled:'Cancelada'};
