@@ -3,13 +3,13 @@ import HaloSelect from './HaloSelect';
 const statusName:Record<string,string>={trial:'Prueba',active:'Activa',suspended:'Suspendida'};
 const inviteNote:Record<string,string>={sent:'Le hemos enviado la invitación por correo.',exists:'Ya tenía cuenta: puede entrar con su correo.',off:'Invitación por correo desactivada: avísale tú.',failed:'No se pudo enviar la invitación: avísale tú.'};
 /** Panel de plataforma: agencias, su dueño, plan y estado. Solo para el administrador de la plataforma. */
-export default function Platform(){
- const [tab,setTab]=useState('Agencias'),[open,setOpen]=useState(''),[data,setData]=useState<any>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[form,setForm]=useState({name:'',owner_email:'',owner_name:'',plan_id:'trial'});
+export default function Platform({tab:tabProp,onTab}:{tab?:string;onTab?:(t:string)=>void}={}){
+ const [tabLocal,setTab]=useState('Agencias'),tab=tabProp??tabLocal,[open,setOpen]=useState(''),[data,setData]=useState<any>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[form,setForm]=useState({name:'',owner_email:'',owner_name:'',plan_id:'trial'});
  async function load(){const r=await fetch('/api/platform',{cache:'no-store'}),d:any=await r.json();if(!r.ok)throw Error(d.error);setData(d);}
  useEffect(()=>{load().catch(e=>setError(e.message));},[]);
  async function send(body:any,ok:(d:any)=>string){setBusy(true);setError('');setNotice('');try{const r=await fetch('/api/platform',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d:any=await r.json();if(!r.ok)throw Error(d.error);await load();setNotice(ok(d));return true;}catch(e:any){setError(e.message);return false;}finally{setBusy(false);}}
  const plans=(data?.plans??[]).map((p:any)=><option key={p.id} value={p.id}>{p.name}</option>);
- const tabs=<div className="platform-tabs" role="tablist">{['Agencias','Membresías','Planes'].map(t=><button key={t} role="tab" aria-selected={tab===t} className={tab===t?'on':''} onClick={()=>setTab(t)}>{t}</button>)}</div>;
+ const tabs=tabProp?null:<div className="platform-tabs" role="tablist">{['Agencias','Membresías','Planes'].map(t=><button key={t} role="tab" aria-selected={tab===t} className={tab===t?'on':''} onClick={()=>setTab(t)}>{t}</button>)}</div>;
  if(tab!=='Agencias')return <section className="table-panel platform-panel">{tabs}{error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="form-note" role="status">{notice}</p>}{data&&(tab==='Planes'?<PlansCatalog plans={data.plans}/>:<Memberships data={data} open={open} setOpen={setOpen} busy={busy} send={send}/>)}</section>;
  return <section className="table-panel platform-panel">{tabs}
   <h2>Agencias</h2><p>Crea agencias con su dueño, cambia su plan o suspende el acceso. Al crearla, el dueño recibe la invitación y entra como administrador de su agencia.</p>

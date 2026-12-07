@@ -854,3 +854,20 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 @media(hover:hover){.send-fly:hover:not(:disabled) .send-fly-icon i{animation:send-fly-bob .6s ease-in-out infinite alternate}.send-fly:hover:not(:disabled) .send-fly-icon svg{transform:translateX(2em) rotate(45deg) scale(1.1)}.send-fly:hover:not(:disabled) .send-fly-text{transform:translateX(2.5em);opacity:0}}
 .send-fly.sending .send-fly-icon i{animation:send-fly-bob .6s ease-in-out infinite alternate}
 @media(prefers-reduced-motion:reduce){.send-fly,.send-fly *{animation:none!important;transition:none!important}.send-fly:hover .send-fly-icon svg,.send-fly:hover .send-fly-text{transform:none!important;opacity:1!important}}
+/* Panel de plataforma: barra propia y interruptor Admin */
+.ps-side{background:#06214d;border-color:#06214d;color:#cfe0ff}.ps-side .brand span{color:#fff}.ps-side .nav-label{color:#7f9bcc}.ps-side nav button{color:#dbe7ff}.ps-side nav button svg{stroke:#8fd8ff}.ps-side nav button:hover{background:rgba(19,219,251,.1)}.ps-side nav button.active{background:rgba(19,219,251,.16);color:#fff;font-weight:600}.ps-side nav button.active:before{background:#13dbfb}.ps-side .profile,.ps-side .profile small{color:#9db6e3}.ps-side .avatar{background:#13dbfb;color:#0b2a5b}
+.ps-badge{display:inline-block;align-self:flex-start;margin:0 10px 8px;background:#13dbfb;color:#0b2a5b;font-size:10px;font-weight:700;letter-spacing:1.5px;padding:3px 9px;border-radius:980px}.ps-badge-top{display:none;margin:0 8px 0 0}
+.ps-tabs,.ps-more{display:none}
+.checkbox-wrapper-35 .switch{display:none}.checkbox-wrapper-35 .switch+label{align-items:center;color:#0b2a5b;cursor:pointer;display:flex;font-size:13px;line-height:15px;position:relative;user-select:none;font-weight:600;gap:0}
+.checkbox-wrapper-35 .switch+label::before,.checkbox-wrapper-35 .switch+label::after{content:'';display:block}
+.checkbox-wrapper-35 .switch+label::before{background:#05012c;border-radius:500px;height:19px;margin-right:10px;transition:background-color .125s ease-out;width:33px;order:-1}
+.checkbox-wrapper-35 .switch+label::after{background:#fff;border-radius:50%;box-shadow:0 3px 1px rgba(37,34,71,.05),0 2px 2px rgba(37,34,71,.1);height:15px;left:2px;position:absolute;top:2px;transition:transform .125s ease-out;width:15px}
+.checkbox-wrapper-35 .switch-x-text{display:block;margin-right:.4em}.checkbox-wrapper-35 .switch-x-toggletext{display:block;font-weight:700;height:15px;overflow:hidden;position:relative;width:26px}
+.checkbox-wrapper-35 .switch-x-unchecked,.checkbox-wrapper-35 .switch-x-checked{left:0;position:absolute;top:0;transition:transform .125s ease-out,opacity .125s ease-out}
+.checkbox-wrapper-35 .switch-x-unchecked{opacity:1}.checkbox-wrapper-35 .switch-x-checked{opacity:0;transform:translate3d(0,100%,0)}.checkbox-wrapper-35 .switch-x-hiddenlabel{position:absolute;visibility:hidden}
+.checkbox-wrapper-35 .switch:checked+label::before{background:#13dbfb}.checkbox-wrapper-35 .switch:checked+label::after{transform:translate3d(14px,0,0)}
+.checkbox-wrapper-35 .switch:checked+label .switch-x-unchecked{opacity:0;transform:translate3d(0,-100%,0)}.checkbox-wrapper-35 .switch:checked+label .switch-x-checked{opacity:1;transform:none}
+.checkbox-wrapper-35 .switch:focus-visible+label{outline:2px solid #13dbfb;outline-offset:4px;border-radius:12px}
+@media(max-width:979px){.ps-badge-top{display:inline-block}.ps-shell .content{padding-bottom:96px}
+.ps-tabs{display:flex;position:fixed;z-index:15;left:0;right:0;bottom:0;height:64px;padding-bottom:env(safe-area-inset-bottom);background:#06214d;justify-content:space-around;align-items:center}.ps-tabs button{background:none;border:0;color:#8fb2ea;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px}.ps-tabs button.on{color:#13dbfb;font-weight:700}
+.ps-more{display:flex;flex-direction:column;position:fixed;z-index:16;left:12px;right:12px;bottom:76px;background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.2);padding:8px}.ps-more button{display:flex;gap:10px;align-items:center;background:none;border:0;padding:12px;font-size:14px;text-align:left}}
