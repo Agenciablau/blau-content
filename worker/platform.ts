@@ -35,6 +35,8 @@ export async function platformApi(request:Request,env:Env,user:User):Promise<Res
    const plan=byPlan.get(a.plan_id),limits={...plan?.limits,...parseJson(a.limits_override)},price=limits.price??{},internal=a.id===DEFAULT_ORG;
    const monthly=internal||a.sub_status!=='active'||!price.list?0:(a.founder?price.founder:price.list)+a.extra_brands*(price.extra_brand??0);
    const {limits_override,...rest}=a;return {...rest,founder:!!a.founder,internal,limits,monthly};});
+  const people=((await db.prepare("/*sistema*/SELECT ms.org_id,u.email,u.name,CASE WHEN ms.role IN ('client_approver','client_viewer') THEN 'client' ELSE ms.role END role,(SELECT cl.name FROM clients cl WHERE cl.id=ms.client_id AND cl.org_id=ms.org_id) brand FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.deleted_at IS NULL ORDER BY ms.created_at").all<any>()).results??[]),brandRows=((await db.prepare('/*sistema*/SELECT id,org_id,name FROM clients WHERE archived=0 ORDER BY name').all<any>()).results??[]);
+  for(const a of agencies as any[]){a.members=people.filter(x=>x.org_id===a.id).map(({org_id,...m})=>m);a.brands=brandRows.filter(x=>x.org_id===a.id).map(({org_id,...m})=>m);}
   const paying=agencies.filter(a=>a.monthly>0);
   const summary={mrr:paying.reduce((n,a)=>n+a.monthly,0),paying:paying.length,trial:agencies.filter(a=>a.sub_status==='trialing').length,founders:agencies.filter(a=>a.founder).length,founder_quota:FOUNDER_QUOTA,attention:agencies.filter(a=>a.sub_status==='past_due'||atLimit(a)).length};
   return Response.json({agencies,plans,summary});
@@ -64,6 +66,41 @@ export async function platformApi(request:Request,env:Env,user:User):Promise<Res
   if(b.status!==undefined)ops.push(db.prepare('UPDATE subscriptions SET status=?,updated_at=? WHERE org_id=?').bind(subStatus[status],now,org.id));
   if(b.plan_id!==undefined){if(!await db.prepare('SELECT 1 FROM plans WHERE id=? AND active=1').bind(String(b.plan_id)).first())return fail('Elige un plan.');ops.push(db.prepare('UPDATE subscriptions SET plan_id=?,updated_at=? WHERE org_id=?').bind(String(b.plan_id),now,org.id));}
   await db.batch(ops);return Response.json({ok:true});
+ }
+
+ if(b?.action==='updateOwner'){
+  const org=await db.prepare('SELECT id FROM organizations WHERE id=? AND deleted_at IS NULL').bind(String(b.id??'')).first<any>();if(!org)return fail('Agencia no encontrada.',404);
+  const email=String(b.owner_email??'').trim().toLowerCase(),name=String(b.owner_name??'').trim().slice(0,80);if(!emailOk(email))return fail('Escribe un correo válido para el dueño.');
+  const cur=await db.prepare("SELECT ms.id,ms.user_id,u.email FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND ms.role='owner' AND ms.deleted_at IS NULL ORDER BY ms.created_at LIMIT 1").bind(org.id).first<any>();
+  if(cur?.email===email){await db.prepare('UPDATE users SET name=? WHERE id=?').bind(name,cur.user_id).run();return Response.json({ok:true});}
+  if(org.id===DEFAULT_ORG)return fail('El dueño de la agencia de Blau no se cambia desde aquí.');
+  if(await db.prepare("SELECT 1 FROM memberships ms JOIN users u ON u.id=ms.user_id JOIN organizations o ON o.id=ms.org_id WHERE u.email=? AND ms.deleted_at IS NULL AND o.deleted_at IS NULL AND ms.org_id<>?").bind(email,org.id).first())return fail('Ese correo ya tiene acceso en otra agencia.',409);
+  const uid='usr_'+crypto.randomUUID().replace(/-/g,'').slice(0,16);
+  await db.batch([
+   db.prepare('INSERT INTO users(id,email,name,created_at) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM users WHERE email=?)').bind(uid,email,name,now,email),
+   db.prepare("UPDATE users SET name=? WHERE email=? AND ?<>''").bind(name,email,name),
+   ...(cur?[db.prepare("UPDATE memberships SET role='team',client_id=NULL,permissions='' WHERE id=?").bind(cur.id)]:[]),
+   db.prepare("DELETE FROM membership_clients WHERE membership_id IN (SELECT ms.id FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND u.email=?)").bind(org.id,email),
+   db.prepare("INSERT INTO memberships(id,org_id,user_id,scope,role,created_at) SELECT ?,?,u.id,'agency','owner',? FROM users u WHERE u.email=? ON CONFLICT(org_id,user_id) DO UPDATE SET scope='agency',role='owner',client_id=NULL,permissions='',status='active',deleted_at=NULL").bind('mem_'+crypto.randomUUID().replace(/-/g,'').slice(0,16),org.id,now,email)]);
+  return Response.json({ok:true,invite:await inviteClerk(env,email)});
+ }
+ if(b?.action==='addCollaborator'){
+  const org=await db.prepare('SELECT id FROM organizations WHERE id=? AND deleted_at IS NULL').bind(String(b.id??'')).first<any>();if(!org)return fail('Agencia no encontrada.',404);
+  const email=String(b.email??'').trim().toLowerCase(),name=String(b.name??'').trim().slice(0,80),cid=String(b.client_id??'');if(!emailOk(email))return fail('Escribe un correo válido.');
+  if(!await db.prepare('SELECT 1 FROM clients WHERE id=? AND org_id=? AND archived=0').bind(cid,org.id).first())return fail('Elige una marca de la agencia: un colaborador necesita al menos una.');
+  if(await db.prepare("SELECT 1 FROM memberships ms JOIN users u ON u.id=ms.user_id JOIN organizations o ON o.id=ms.org_id WHERE u.email=? AND ms.deleted_at IS NULL AND o.deleted_at IS NULL").bind(email).first())return fail('Ese correo ya tiene acceso a una agencia.',409);
+  await db.batch([
+   db.prepare('INSERT INTO users(id,email,name,created_at) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM users WHERE email=?)').bind('usr_'+crypto.randomUUID().replace(/-/g,'').slice(0,16),email,name,now,email),
+   db.prepare("UPDATE users SET name=? WHERE email=? AND name='' AND ?<>''").bind(name,email,name),
+   db.prepare("INSERT INTO memberships(id,org_id,user_id,scope,role,client_id,permissions,created_at) SELECT ?,?,u.id,'agency','collaborator',?,'',? FROM users u WHERE u.email=? ON CONFLICT(org_id,user_id) DO UPDATE SET scope='agency',role='collaborator',client_id=excluded.client_id,permissions='',status='active',deleted_at=NULL").bind('mem_'+crypto.randomUUID().replace(/-/g,'').slice(0,16),org.id,cid,now,email),
+   db.prepare("DELETE FROM membership_clients WHERE membership_id IN (SELECT ms.id FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND u.email=?)").bind(org.id,email)]);
+  return Response.json({ok:true,invite:await inviteClerk(env,email)});
+ }
+ if(b?.action==='removeMember'){
+  const org=await db.prepare('SELECT id FROM organizations WHERE id=? AND deleted_at IS NULL').bind(String(b.id??'')).first<any>();if(!org)return fail('Agencia no encontrada.',404);
+  const email=String(b.email??'').trim().toLowerCase(),ms=await db.prepare("SELECT ms.id,ms.role FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND u.email=? AND ms.deleted_at IS NULL").bind(org.id,email).first<any>();
+  if(!ms)return fail('Esa persona no tiene acceso en esta agencia.',404);if(['owner','admin'].includes(ms.role))return fail('Para quitar al dueño, cambia antes el dueño de la agencia.',409);
+  await db.batch([db.prepare('DELETE FROM membership_clients WHERE membership_id=?').bind(ms.id),db.prepare("UPDATE memberships SET status='removed',deleted_at=? WHERE id=?").bind(now,ms.id)]);return Response.json({ok:true});
  }
  if(b?.action==='updateSubscription'){
   const sub=await db.prepare('SELECT s.org_id,s.founder,s.extra_brands,s.status,s.trial_ends_at FROM subscriptions s JOIN organizations o ON o.id=s.org_id WHERE s.org_id=? AND o.deleted_at IS NULL').bind(String(b.id??'')).first<any>();if(!sub)return fail('Agencia no encontrada.',404);

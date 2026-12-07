@@ -48,6 +48,20 @@ sql.exec("INSERT INTO users(id,email,name,created_at) VALUES('u_col','col@exampl
 list=await get(admin);const r2=list.body.agencies.find(a=>a.id===id);assert.equal(r2.collaborators,1);assert.equal(r2.team,1);assert.equal(r2.client_users,0);assert.equal(r2.people,2);assert.equal(r2.posts,0);
 assert.equal((await call(admin,{action:'updateAgency',id,name:'Estudio Nuevo'})).status,200);assert.equal(sql.prepare('SELECT name FROM organizations WHERE id=?').get(id).name,'Estudio Nuevo');
 assert.equal((await call(admin,{action:'updateAgency',id,name:'x'})).status,400);assert.equal(sql.prepare('SELECT status FROM organizations WHERE id=?').get(id).status,'active');
+// Dueño, colaboradores
+sql.prepare("INSERT INTO clients(id,org_id,name,color) VALUES('c_ag',?,'Marca A','#fff')").run(id);
+assert.equal((await call(admin,{action:'addCollaborator',id,email:'col2@example.com',name:'Col 2',client_id:'nada'})).status,400);
+assert.equal((await call(admin,{action:'addCollaborator',id,email:'duena@example.com',name:'X',client_id:'c_ag'})).status,409);
+assert.equal((await call(admin,{action:'addCollaborator',id,email:'col2@example.com',name:'Col 2',client_id:'c_ag'})).status,200);
+assert.equal(sql.prepare("SELECT role,client_id FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND u.email='col2@example.com'").get(id).client_id,'c_ag');
+assert.equal((await call(admin,{action:'removeMember',id,email:'duena@example.com'})).status,409);
+assert.equal((await call(admin,{action:'removeMember',id,email:'col2@example.com'})).status,200);assert.equal((await membershipOf(DB,'col2@example.com')),null);
+assert.equal((await call(admin,{action:'updateOwner',id,owner_email:'nuevo@example.com',owner_name:'Nuevo'})).status,200);
+assert.equal(sql.prepare("SELECT role FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND u.email='nuevo@example.com'").get(id).role,'owner');assert.equal(sql.prepare("SELECT role FROM memberships ms JOIN users u ON u.id=ms.user_id WHERE ms.org_id=? AND u.email='duena@example.com'").get(id).role,'team');
+assert.equal((await call(admin,{action:'updateOwner',id,owner_email:'nuevo@example.com',owner_name:'Nuevo Dos'})).status,200);assert.equal(sql.prepare("SELECT name FROM users WHERE email='nuevo@example.com'").get().name,'Nuevo Dos');
+assert.equal((await call(admin,{action:'updateOwner',id:'org_blau',owner_email:'otro2@example.com'})).status,400);
+list=await get(admin);assert.ok(list.body.agencies.find(a=>a.id===id).members.some(m=>m.email==='nuevo@example.com'&&m.role==='owner'));
+assert.deepEqual(list.body.agencies.find(a=>a.id===id).brands.map(b=>b.name),['Marca A']);
 // Suspender: nadie de esa agencia entra; reactivar devuelve el acceso
 assert.equal((await call(admin,{action:'updateAgency',id,status:'suspended'})).status,200);
 assert.equal(sql.prepare('SELECT status FROM subscriptions WHERE org_id=?').get(id).status,'paused');

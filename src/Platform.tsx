@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {X} from 'lucide-react';
+import {Trash2,X} from 'lucide-react';
 import HaloSelect from './HaloSelect';
 const statusName:Record<string,string>={trial:'Prueba',active:'Activa',suspended:'Suspendida'};
 const inviteNote:Record<string,string>={sent:'Le hemos enviado la invitación por correo.',exists:'Ya tenía cuenta: puede entrar con su correo.',off:'Invitación por correo desactivada: avísale tú.',failed:'No se pudo enviar la invitación: avísale tú.'};
@@ -33,11 +33,11 @@ export default function Platform({tab:tabProp,onTab}:{tab?:string;onTab?:(t:stri
  </section>;
 }
 
-const roleLabel=(n:number,one:string,many:string)=>n+' '+(n===1?one:many);
+const roleName:Record<string,string>={owner:'Dueño',admin:'Administrador',team:'Equipo',collaborator:'Colaborador',client:'Cliente'};
 const intName:Record<string,string>={buffer:'Buffer',drive:'Google Drive'};
 /** Barra lateral de una agencia: datos de la cuenta, marcas, colaboradores y edición. */
 function AgencyDrawer({a,plans,busy,send,onClose}:any){
- const [name,setName]=useState(a.name),brands=a.limits.brands==null?null:a.limits.brands+a.extra_brands,ints=String(a.integrations||'').split(',').filter(Boolean).map(k=>intName[k]??k);
+ const [name,setName]=useState(a.name),[ow,setOw]=useState({name:a.owner_name||'',email:a.owner_email||''}),[col,setCol]=useState({name:'',email:'',client_id:a.brands?.[0]?.id??''}),brands=a.limits.brands==null?null:a.limits.brands+a.extra_brands,ints=String(a.integrations||'').split(',').filter(Boolean).map(k=>intName[k]??k);
  useEffect(()=>{const k=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();};window.addEventListener('keydown',k);return()=>window.removeEventListener('keydown',k);},[onClose]);
  const row=(l:string,v:any)=><div className="meta-item"><div><small>{l}</small><strong>{v||'—'}</strong></div></div>;
  return <div className="drawer-overlay" onClick={e=>{if(e.target===e.currentTarget)onClose();}}><section className="drawer plat-drawer" role="dialog" aria-modal="true" aria-labelledby="ag-title">
@@ -51,7 +51,20 @@ function AgencyDrawer({a,plans,busy,send,onClose}:any){
    <button className="secondary-btn" disabled={busy||name.trim()===a.name}>Guardar nombre</button></form>
   <label>Plan<HaloSelect value={a.plan_id??''} disabled={busy} onChange={e=>send({action:'updateAgency',id:a.id,plan_id:e.target.value},()=>'Plan actualizado.')}>{!a.plan_id&&<option value="">Sin plan</option>}{plans}</HaloSelect></label>
   <label>Estado<HaloSelect value={a.status} disabled={busy} onChange={e=>{const v=e.target.value;if(v==='suspended'&&!window.confirm(`¿Suspender ${a.name}? Nadie de esa agencia podrá entrar hasta que la reactives.`))return;send({action:'updateAgency',id:a.id,status:v},()=>'Estado actualizado.');}}>{Object.entries(statusName).map(([v,l])=><option key={v} value={v}>{l}</option>)}</HaloSelect></label>
-  <p className="form-note">{roleLabel(a.people,'persona con acceso','personas con acceso')} en total.</p>
+  <h3>Dueño</h3>
+  <form className="plat-edit plat-owner" onSubmit={async e=>{e.preventDefault();if(ow.email.trim().toLowerCase()!==(a.owner_email||'')&&!window.confirm(`¿Pasar la agencia a ${ow.email}? ${a.owner_email?a.owner_email+' seguirá con acceso como equipo. ':''}Se le enviará la invitación.`))return;await send({action:'updateOwner',id:a.id,owner_name:ow.name,owner_email:ow.email},(d:any)=>'Dueño guardado. '+(d.invite?inviteNote[d.invite]??'':''));}}>
+   <label>Nombre<input maxLength={80} value={ow.name} onChange={e=>setOw({...ow,name:e.target.value})}/></label>
+   <label>Correo<input required type="email" value={ow.email} onChange={e=>setOw({...ow,email:e.target.value})}/></label>
+   <button className="secondary-btn" disabled={busy||(ow.name===(a.owner_name||'')&&ow.email===(a.owner_email||''))}>Guardar dueño</button></form>
+  <p className="form-note">Cambiar el correo traspasa la agencia a esa persona; el dueño anterior queda como equipo y puedes quitarlo abajo.</p>
+  <h3>Personas · {a.people}</h3>
+  <ul className="plat-people">{(a.members??[]).map((m:any)=><li key={m.email}><div><b>{m.name||m.email}</b><small>{m.name?m.email+' · ':''}{roleName[m.role]??m.role}{m.brand?' · '+m.brand:''}</small></div>{!['owner','admin'].includes(m.role)&&<button className="icon-btn" aria-label={`Quitar a ${m.email}`} disabled={busy} onClick={()=>{if(window.confirm(`¿Quitar el acceso de ${m.email}?`))send({action:'removeMember',id:a.id,email:m.email},()=>'Acceso quitado.');}}><Trash2 size={16}/></button>}</li>)}</ul>
+  <h3>Añadir colaborador</h3>
+  {a.brands?.length?<form className="plat-edit plat-owner" onSubmit={async e=>{e.preventDefault();if(await send({action:'addCollaborator',id:a.id,...col},(d:any)=>'Colaborador añadido. '+(inviteNote[d.invite]??'')))setCol({name:'',email:'',client_id:col.client_id});}}>
+   <label>Nombre<input maxLength={80} value={col.name} onChange={e=>setCol({...col,name:e.target.value})}/></label>
+   <label>Correo<input required type="email" value={col.email} onChange={e=>setCol({...col,email:e.target.value})}/></label>
+   <label>Marca<HaloSelect value={col.client_id} onChange={e=>setCol({...col,client_id:e.target.value})}>{a.brands.map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</HaloSelect></label>
+   <button className="secondary-btn" disabled={busy}>Añadir</button></form>:<p className="form-note">Un colaborador necesita una marca y esta agencia todavía no tiene ninguna.</p>}
  </section></div>;
 }
 
