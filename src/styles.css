@@ -876,3 +876,15 @@ input.pe-switch{appearance:none;-webkit-appearance:none;width:40px;min-width:40p
 @media(min-width:980px){.ps-float{display:block;position:fixed;top:12px;right:28px;z-index:20;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.06),0 2px 10px rgba(0,0,0,.08);border-radius:980px;padding:8px 16px}}
 /* El interruptor Admin queda fijo arriba en todas las páginas: en móvil la barra superior que lo contiene también se fija */
 @media(max-width:979px){html body .app-shell .topbar{position:sticky;top:0;z-index:15}}
+/* Barra del panel de plataforma: azul Blau con texto, iconos y logo blancos */
+html body .app-shell .ps-side{background:#13dbfb!important;border-color:#13dbfb!important;color:#fff}
+html body .app-shell .ps-side .brand-mark-img{filter:brightness(0) invert(1)}
+html body .app-shell .ps-side .brand span,html body .app-shell .ps-side .nav-label,html body .app-shell .ps-side nav button,html body .app-shell .ps-side .profile,html body .app-shell .ps-side .profile small{color:#fff!important}
+html body .app-shell .ps-side nav button svg{stroke:#fff!important;color:#fff}
+html body .app-shell .ps-side nav button:hover{background:rgba(255,255,255,.18)!important}
+html body .app-shell .ps-side nav button.active{background:rgba(255,255,255,.3)!important;color:#fff!important;font-weight:700}
+html body .app-shell .ps-side nav button.active:before{background:#fff}
+html body .app-shell .ps-side .ps-badge{background:#fff;color:#13dbfb}
+html body .app-shell .ps-side .avatar{background:#fff!important;color:#13dbfb!important}
+.ps-tabs{background:#13dbfb!important}.ps-tabs button,.ps-tabs button.on{color:#fff!important}.ps-tabs button.on{font-weight:700;text-decoration:underline;text-underline-offset:4px}
+html body .app-shell .ps-side .profile>div,html body .app-shell .ps-side .profile div{color:#fff!important}html body .app-shell .ps-side .sidebar-bottom{border-color:rgba(255,255,255,.35)}
