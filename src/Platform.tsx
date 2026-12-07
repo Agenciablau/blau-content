@@ -12,6 +12,8 @@ export default function Platform({tab:tabProp,onTab}:{tab?:string;onTab?:(t:stri
  const plans=(data?.plans??[]).map((p:any)=><option key={p.id} value={p.id}>{p.name}</option>);
  const tabs=tabProp?null:<div className="platform-tabs" role="tablist">{['Agencias','Membresías','Planes'].map(t=><button key={t} role="tab" aria-selected={tab===t} className={tab===t?'on':''} onClick={()=>setTab(t)}>{t}</button>)}</div>;
  if(tab!=='Agencias')return <section className="table-panel platform-panel">{tabs}{error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="form-note" role="status">{notice}</p>}{data&&(tab==='Planes'?<PlansCatalog plans={data.plans}/>:<Memberships data={data} open={open} setOpen={setOpen} busy={busy} send={send}/>)}</section>;
+ const cur=data&&edit?data.agencies.find((a:any)=>a.id===edit):null;
+ if(cur)return <section className="table-panel platform-panel plat-page">{error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="form-note" role="status">{notice}</p>}<AgencyPage key={cur.id} a={cur} plans={plans} busy={busy} send={send} onBack={()=>{setEdit('');setNotice('');setError('');}}/></section>;
  return <section className="table-panel platform-panel">{tabs}
   <h2>Agencias</h2><p>Crea agencias con su dueño, cambia su plan o suspende el acceso. Al crearla, el dueño recibe la invitación y entra como administrador de su agencia.</p>
   {error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="form-note" role="status">{notice}</p>}
@@ -29,45 +31,53 @@ export default function Platform({tab:tabProp,onTab}:{tab?:string;onTab?:(t:stri
     <td><HaloSelect aria-label={`Estado de ${a.name}`} value={a.status} disabled={busy} onChange={e=>{const v=e.target.value;if(v==='suspended'&&!window.confirm(`¿Suspender ${a.name}? Nadie de esa agencia podrá entrar hasta que la reactives.`))return;send({action:'updateAgency',id:a.id,status:v},()=>'Estado actualizado.');}}>{Object.entries(statusName).map(([v,l])=><option key={v} value={v}>{l}</option>)}</HaloSelect></td>
     <td>{a.clients}</td><td>{a.collaborators}</td><td>{a.people}</td><td>{String(a.created_at).slice(0,10)}</td></tr>)}
   </tbody></table></div>}
-  {data&&edit&&data.agencies.find((a:any)=>a.id===edit)&&<AgencyDrawer a={data.agencies.find((a:any)=>a.id===edit)} plans={plans} busy={busy} send={send} onClose={()=>setEdit('')}/>}
  </section>;
 }
 
 const roleName:Record<string,string>={owner:'Dueño',admin:'Administrador',team:'Equipo',collaborator:'Colaborador',client:'Cliente'};
 const intName:Record<string,string>={buffer:'Buffer',drive:'Google Drive'};
-/** Barra lateral de una agencia: datos de la cuenta, marcas, colaboradores y edición. */
-function AgencyDrawer({a,plans,busy,send,onClose}:any){
- const [name,setName]=useState(a.name),[ow,setOw]=useState({name:a.owner_name||'',email:a.owner_email||''}),[col,setCol]=useState({name:'',email:'',client_id:a.brands?.[0]?.id??''}),brands=a.limits.brands==null?null:a.limits.brands+a.extra_brands,ints=String(a.integrations||'').split(',').filter(Boolean).map(k=>intName[k]??k);
- useEffect(()=>{const k=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose();};window.addEventListener('keydown',k);return()=>window.removeEventListener('keydown',k);},[onClose]);
- const row=(l:string,v:any)=><div className="meta-item"><div><small>{l}</small><strong>{v||'—'}</strong></div></div>;
- return <div className="drawer-overlay" onClick={e=>{if(e.target===e.currentTarget)onClose();}}><section className="drawer plat-drawer" role="dialog" aria-modal="true" aria-labelledby="ag-title">
-  <div className="drawer-head"><span className={'badge '+(a.status==='active'?'st-ok':a.status==='suspended'?'st-bad':'')}>{statusName[a.status]??a.status}</span><button className="icon-btn" onClick={onClose} aria-label="Cerrar"><X size={22}/></button></div>
-  <h1 id="ag-title">{a.name}</h1><p className="form-note">{a.slug} · alta el {String(a.created_at).slice(0,10)}</p>
-  <div className="plat-kpis plat-drawer-kpis"><div><small>Marcas</small><b>{a.clients}{brands!=null&&<em> / {brands}</em>}</b></div><div><small>Colaboradores</small><b>{a.collaborators}</b></div><div><small>Equipo</small><b>{a.team}</b></div><div><small>Usuarios de clientes</small><b>{a.client_users}</b></div></div>
-  <h3>Cuenta</h3><div className="detail-meta">{row('Dueño',a.owner_name||a.owner_email)}{row('Correo del dueño',a.owner_email)}{row('Plan',(a.plan_name??'Sin plan')+(a.founder?' · fundador':''))}{row('Publicaciones',a.posts)}{row('Última publicación',a.last_post)}{row('Integraciones',ints.join(', ')||'Ninguna')}</div>
-  <h3>Editar</h3>
-  <form className="plat-edit" onSubmit={async e=>{e.preventDefault();await send({action:'updateAgency',id:a.id,name},()=>'Nombre guardado.');}}>
-   <label>Nombre de la agencia<input required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label>
-   <button className="secondary-btn" disabled={busy||name.trim()===a.name}>Guardar nombre</button></form>
-  <label>Plan<HaloSelect value={a.plan_id??''} disabled={busy} onChange={e=>send({action:'updateAgency',id:a.id,plan_id:e.target.value},()=>'Plan actualizado.')}>{!a.plan_id&&<option value="">Sin plan</option>}{plans}</HaloSelect></label>
-  <label>Estado<HaloSelect value={a.status} disabled={busy} onChange={e=>{const v=e.target.value;if(v==='suspended'&&!window.confirm(`¿Suspender ${a.name}? Nadie de esa agencia podrá entrar hasta que la reactives.`))return;send({action:'updateAgency',id:a.id,status:v},()=>'Estado actualizado.');}}>{Object.entries(statusName).map(([v,l])=><option key={v} value={v}>{l}</option>)}</HaloSelect></label>
-  <h3>Dueño</h3>
-  <form className="plat-edit plat-owner" onSubmit={async e=>{e.preventDefault();if(ow.email.trim().toLowerCase()!==(a.owner_email||'')&&!window.confirm(`¿Pasar la agencia a ${ow.email}? ${a.owner_email?a.owner_email+' seguirá con acceso como equipo. ':''}Se le enviará la invitación.`))return;await send({action:'updateOwner',id:a.id,owner_name:ow.name,owner_email:ow.email},(d:any)=>'Dueño guardado. '+(d.invite?inviteNote[d.invite]??'':''));}}>
-   <label>Nombre<input maxLength={80} value={ow.name} onChange={e=>setOw({...ow,name:e.target.value})}/></label>
-   <label>Correo<input required type="email" value={ow.email} onChange={e=>setOw({...ow,email:e.target.value})}/></label>
-   <button className="secondary-btn" disabled={busy||(ow.name===(a.owner_name||'')&&ow.email===(a.owner_email||''))}>Guardar dueño</button></form>
-  <p className="form-note">Cambiar el correo traspasa la agencia a esa persona; el dueño anterior queda como equipo y puedes quitarlo abajo.</p>
-  <h3>Personas · {a.people}</h3>
-  <ul className="plat-people">{(a.members??[]).map((m:any)=><li key={m.email}><div><b>{m.name||m.email}</b><small>{m.name?m.email+' · ':''}{roleName[m.role]??m.role}{m.brand?' · '+m.brand:''}</small></div>{!['owner','admin'].includes(m.role)&&<button className="icon-btn" aria-label={`Quitar a ${m.email}`} disabled={busy} onClick={()=>{if(window.confirm(`¿Quitar el acceso de ${m.email}?`))send({action:'removeMember',id:a.id,email:m.email},()=>'Acceso quitado.');}}><Trash2 size={16}/></button>}</li>)}</ul>
-  <h3>Añadir colaborador</h3>
-  {a.brands?.length?<form className="plat-edit plat-owner" onSubmit={async e=>{e.preventDefault();if(await send({action:'addCollaborator',id:a.id,...col},(d:any)=>'Colaborador añadido. '+(inviteNote[d.invite]??'')))setCol({name:'',email:'',client_id:col.client_id});}}>
-   <label>Nombre<input maxLength={80} value={col.name} onChange={e=>setCol({...col,name:e.target.value})}/></label>
-   <label>Correo<input required type="email" value={col.email} onChange={e=>setCol({...col,email:e.target.value})}/></label>
-   <label>Marca<HaloSelect value={col.client_id} onChange={e=>setCol({...col,client_id:e.target.value})}>{a.brands.map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</HaloSelect></label>
-   <button className="secondary-btn" disabled={busy}>Añadir</button></form>:<p className="form-note">Un colaborador necesita una marca y esta agencia todavía no tiene ninguna.</p>}
- </section></div>;
+const agTabs=['Resumen','Personas','Cuenta y dueño','Suscripción','Integraciones'];
+function MiniDots({series}:{series:any[]}){
+ const W=420,H=140,rows=6,n=series.length,max=Math.max(1,...series.map(x=>Math.max(x.reel,x.story))),unit=Math.max(1,max/rows),cw=W/n,rh=H/rows,r=Math.max(1.4,Math.min(cw/4-.5,rh/2-1.2,5)),lit=(v:number)=>v?Math.min(rows,Math.max(1,Math.round(v/unit))):0;
+ return <svg viewBox={`0 0 ${W} ${H+16}`} className="plat-mini" role="img" aria-label="Reels e Historias por día">{series.map((x,i)=>{const lr=lit(x.reel),ls=lit(x.story),cx=cw*(i+.5);return <g key={x.d}><title>{`${x.d.slice(8)}/${x.d.slice(5,7)} · ${x.reel} reels · ${x.story} historias`}</title>{Array.from({length:rows},(_,k)=>{const cy=H-rh*(k+.5);return <g key={k}><circle cx={cx-r-.4} cy={cy} r={r} fill={k<lr?CY:'rgba(118,118,128,.16)'}/><circle cx={cx+r+.4} cy={cy} r={r} fill={k<ls?NV:'rgba(118,118,128,.16)'}/></g>;})}{i%5===0&&<text x={cx} y={H+13} textAnchor="middle" className="psd-axis">{x.d.slice(8)}/{x.d.slice(5,7)}</text>}</g>;})}</svg>;
 }
-
+const CY='#13dbfb',NV='#0b2a5b';
+/** Ficha de una agencia en página completa, con pestañas: resumen, personas, cuenta, suscripción e integraciones. */
+function AgencyPage({a,plans,busy,send,onBack}:any){
+ const [tab,setTab]=useState('Resumen'),[name,setName]=useState(a.name),[ow,setOw]=useState({name:a.owner_name||'',email:a.owner_email||''}),[col,setCol]=useState({name:'',email:'',client_id:a.brands?.[0]?.id??''});
+ const brands=a.limits.brands==null?null:a.limits.brands+a.extra_brands,posts30=(a.brands??[]).reduce((n:number,b:any)=>n+b.posts,0),ints=String(a.integrations||'').split(',').filter(Boolean),members:any[]=a.members??[];
+ const peopleTable=(list:any[],rm:boolean)=><table className="members-table"><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Marca</th><th/></tr></thead><tbody>{list.map(m=><tr key={m.email}><td>{m.name||'—'}</td><td>{m.email}</td><td>{m.role==='owner'?<span className="chip apro">Dueño</span>:roleName[m.role]??m.role}</td><td>{m.brand||'—'}</td><td>{rm&&!['owner','admin'].includes(m.role)&&<button className="icon-btn" aria-label={`Quitar a ${m.email}`} disabled={busy} onClick={()=>{if(window.confirm(`¿Quitar el acceso de ${m.email}?`))send({action:'removeMember',id:a.id,email:m.email},()=>'Acceso quitado.');}}><Trash2 size={16}/></button>}</td></tr>)}</tbody></table>;
+ return <div className="plat-ag">
+  <button className="link-btn" onClick={onBack}>‹ Agencias</button>
+  <div className="plat-ag-head"><span className="plat-av">{a.name.slice(0,1).toUpperCase()}</span><div><h2>{a.name}</h2><p><span className={'chip '+(a.status==='active'?'apro':'')}>{statusName[a.status]??a.status}</span> <span className="chip">{a.plan_name??'Sin plan'}</span>{a.founder&&<> <span className="chip apro">Fundador</span></>}<span className="plat-ag-meta"> {a.slug} · alta el {String(a.created_at).slice(0,10)}</span></p></div>
+   {!a.internal&&<button className="secondary-btn" disabled={busy} onClick={()=>{if(a.status!=='suspended'&&!window.confirm(`¿Suspender ${a.name}? Nadie de esa agencia podrá entrar hasta que la reactives.`))return;send({action:'updateAgency',id:a.id,status:a.status==='suspended'?'active':'suspended'},()=>a.status==='suspended'?'Agencia reactivada.':'Agencia suspendida.');}}>{a.status==='suspended'?'Reactivar':'Suspender'}</button>}</div>
+  <div className="platform-tabs" role="tablist">{agTabs.map(t=><button key={t} role="tab" aria-selected={tab===t} className={tab===t?'on':''} onClick={()=>setTab(t)}>{t}{t==='Personas'?` · ${a.people}`:''}</button>)}</div>
+  {tab==='Resumen'&&<>
+   <div className="plat-kpis"><div><small>Marcas</small><b>{a.clients}{brands!=null&&<em> / {brands}</em>}</b></div><div><small>Colaboradores</small><b>{a.collaborators}</b></div><div><small>Equipo</small><b>{a.team}</b></div><div><small>Publicaciones (30 días)</small><b>{posts30}</b></div></div>
+   <div className="plat-ag-cols"><div className="plat-box"><h3>Marcas</h3>{a.brands?.length?<table className="members-table"><thead><tr><th>Marca</th><th>Colaboradores</th><th>Publicaciones 30 d</th><th>Última</th></tr></thead><tbody>{a.brands.map((b:any)=><tr key={b.id}><td>{b.name}</td><td>{b.collaborators}</td><td>{b.posts}</td><td>{b.last_post?b.last_post.slice(8)+'/'+b.last_post.slice(5,7):'—'}</td></tr>)}</tbody></table>:<p className="form-note">Todavía no tiene marcas.</p>}</div>
+    <div className="plat-box"><h3>Actividad diaria</h3><MiniDots series={a.series}/><div className="psd-legend"><span><i style={{background:CY}}/>Reels</span><span><i style={{background:NV}}/>Historias</span></div></div></div>
+   <div className="plat-box"><h3>Personas</h3>{peopleTable(members.slice(0,6),false)}{members.length>6&&<p><button className="link-btn" onClick={()=>setTab('Personas')}>Ver las {members.length}</button></p>}</div></>}
+  {tab==='Personas'&&<>
+   <div className="plat-box"><h3>Personas con acceso · {a.people}</h3>{peopleTable(members,true)}</div>
+   <div className="plat-box"><h3>Añadir colaborador</h3>{a.brands?.length?<form className="plat-edit plat-owner" onSubmit={async e=>{e.preventDefault();if(await send({action:'addCollaborator',id:a.id,...col},(d:any)=>'Colaborador añadido. '+(inviteNote[d.invite]??'')))setCol({name:'',email:'',client_id:col.client_id});}}>
+    <label>Nombre<input maxLength={80} value={col.name} onChange={e=>setCol({...col,name:e.target.value})}/></label>
+    <label>Correo<input required type="email" value={col.email} onChange={e=>setCol({...col,email:e.target.value})}/></label>
+    <label>Marca<HaloSelect value={col.client_id} onChange={e=>setCol({...col,client_id:e.target.value})}>{a.brands.map((b:any)=><option key={b.id} value={b.id}>{b.name}</option>)}</HaloSelect></label>
+    <button className="secondary-btn" disabled={busy}>Añadir</button></form>:<p className="form-note">Un colaborador necesita una marca y esta agencia todavía no tiene ninguna.</p>}</div></>}
+  {tab==='Cuenta y dueño'&&<div className="plat-ag-cols">
+   <div className="plat-box"><h3>Agencia</h3>
+    <form className="plat-edit" onSubmit={async e=>{e.preventDefault();await send({action:'updateAgency',id:a.id,name},()=>'Nombre guardado.');}}><label>Nombre de la agencia<input required minLength={2} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label><button className="secondary-btn" disabled={busy||name.trim()===a.name}>Guardar nombre</button></form>
+    <label>Plan<HaloSelect value={a.plan_id??''} disabled={busy} onChange={e=>send({action:'updateAgency',id:a.id,plan_id:e.target.value},()=>'Plan actualizado.')}>{!a.plan_id&&<option value="">Sin plan</option>}{plans}</HaloSelect></label>
+    <label>Estado<HaloSelect value={a.status} disabled={busy} onChange={e=>{const v=e.target.value;if(v==='suspended'&&!window.confirm(`¿Suspender ${a.name}? Nadie de esa agencia podrá entrar hasta que la reactives.`))return;send({action:'updateAgency',id:a.id,status:v},()=>'Estado actualizado.');}}>{Object.entries(statusName).map(([v,l])=><option key={v} value={v}>{l}</option>)}</HaloSelect></label></div>
+   <div className="plat-box"><h3>Dueño</h3>
+    <form className="plat-edit plat-owner" onSubmit={async e=>{e.preventDefault();if(ow.email.trim().toLowerCase()!==(a.owner_email||'')&&!window.confirm(`¿Pasar la agencia a ${ow.email}? ${a.owner_email?a.owner_email+' seguirá con acceso como equipo. ':''}Se le enviará la invitación.`))return;await send({action:'updateOwner',id:a.id,owner_name:ow.name,owner_email:ow.email},(d:any)=>'Dueño guardado. '+(d.invite?inviteNote[d.invite]??'':''));}}>
+     <label>Nombre<input maxLength={80} value={ow.name} onChange={e=>setOw({...ow,name:e.target.value})}/></label><label>Correo<input required type="email" value={ow.email} onChange={e=>setOw({...ow,email:e.target.value})}/></label>
+     <button className="secondary-btn" disabled={busy||(ow.name===(a.owner_name||'')&&ow.email===(a.owner_email||''))}>Guardar dueño</button></form>
+    <p className="form-note">Cambiar el correo traspasa la agencia a esa persona; el dueño anterior queda como equipo y puedes quitarlo en Personas.</p></div></div>}
+  {tab==='Suscripción'&&<div className="plat-box"><Detail a={a} bare busy={busy} send={send} plans={plans}/></div>}
+  {tab==='Integraciones'&&<div className="plat-box"><h3>Integraciones</h3><table className="members-table"><thead><tr><th>Servicio</th><th>Estado</th></tr></thead><tbody>{Object.entries(intName).map(([k,l])=><tr key={k}><td>{l}</td><td>{ints.includes(k)?<span className="chip apro">Conectado</span>:'No conectado'}</td></tr>)}</tbody></table><p className="form-note">Cada agencia usa sus propias cuentas; aquí solo se ve si están conectadas.</p></div>}
+ </div>;
+}
 
 const eur=(n:number)=>(Number.isInteger(n)?String(n):n.toFixed(2).replace('.',','))+' €';
 const subName:Record<string,string>={trialing:'Prueba',active:'Al día',past_due:'Impago',paused:'Suspendida',canceled:'Cancelada'};
@@ -87,10 +97,10 @@ function Memberships({data,open,setOpen,busy,send}:any){
     <td>{x.internal?'Interna':subName[x.sub_status]??'—'}{x.sub_status==='trialing'&&left(x.trial_ends_at)!=null&&<><br/><small>{left(x.trial_ends_at)} días</small></>}</td><td>{x.sub_status==='trialing'?day(x.trial_ends_at):day(x.current_period_end)}</td></tr>;})}
   </tbody></table></div>}</>;
 }
-function Detail({a,back,busy,send,plans}:any){
+function Detail({a,back,busy,send,plans,bare}:any){
  const brands=a.limits.brands==null?null:a.limits.brands+a.extra_brands,price=a.limits.price??{};
- return <div className="plat-detail"><button className="link-btn" onClick={back}>‹ Membresías</button>
-  <h3>{a.name}</h3>
+ return <div className="plat-detail">{!bare&&<button className="link-btn" onClick={back}>‹ Membresías</button>}
+  {!bare&&<h3>{a.name}</h3>}
   <p>{a.plan_name??'Sin plan'}{a.founder&&' · precio de fundador'}{a.monthly?` · ${eur(a.monthly)} al mes`:''}{a.sub_status==='trialing'&&` · prueba hasta el ${day(a.trial_ends_at)}`}</p>
   <div className="plat-limits"><Bar label="Marcas" used={a.clients} max={brands}/><Bar label="Equipo" used={a.people} max={a.limits.team??null}/><div className="plat-use"><div><b>Archivos</b><span>{gb(a.limits.storage_mb)}</span></div></div></div>
   <div className="plat-actions">

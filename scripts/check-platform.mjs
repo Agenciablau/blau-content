@@ -61,7 +61,7 @@ assert.equal(sql.prepare("SELECT role FROM memberships ms JOIN users u ON u.id=m
 assert.equal((await call(admin,{action:'updateOwner',id,owner_email:'nuevo@example.com',owner_name:'Nuevo Dos'})).status,200);assert.equal(sql.prepare("SELECT name FROM users WHERE email='nuevo@example.com'").get().name,'Nuevo Dos');
 assert.equal((await call(admin,{action:'updateOwner',id:'org_blau',owner_email:'otro2@example.com'})).status,400);
 list=await get(admin);assert.ok(list.body.agencies.find(a=>a.id===id).members.some(m=>m.email==='nuevo@example.com'&&m.role==='owner'));
-assert.deepEqual(list.body.agencies.find(a=>a.id===id).brands.map(b=>b.name),['Marca A']);
+assert.deepEqual(list.body.agencies.find(a=>a.id===id).brands.map(b=>b.name),['Marca A']);assert.equal(list.body.agencies.find(a=>a.id===id).series.length,30);assert.equal(list.body.agencies.find(a=>a.id===id).brands[0].collaborators,0);
 // Suspender: nadie de esa agencia entra; reactivar devuelve el acceso
 assert.equal((await call(admin,{action:'updateAgency',id,status:'suspended'})).status,200);
 assert.equal(sql.prepare('SELECT status FROM subscriptions WHERE org_id=?').get(id).status,'paused');
