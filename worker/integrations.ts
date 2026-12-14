@@ -129,7 +129,7 @@ async function scheduleStory(env:Env,post:any,client:any,job:any,body:any):Promi
    if(Date.parse(dueAt)<=Date.now())throw Error('La hora prevista pasó durante la copia. Cambia la fecha antes de enviar.');
    await db.prepare("UPDATE buffer_jobs SET state='sending',snapshot=?,updated_at=? WHERE post_id=? AND org_id=?").bind(JSON.stringify(input),stamp(),post.id,org).run();sending=true;
    const data=await bufferQuery(key,'mutation($input:CreatePostInput!){createPost(input:$input){__typename ... on PostActionSuccess{post{'+remotePostFields+'}} ... on MutationError{message}}}',{input});
-   if(data.createPost.message)throw new BufferRequestError('Buffer rechazó el contenido. Revisa el formato, las dimensiones y los permisos de la cuenta.',true);
+   if(data.createPost.message)throw new BufferRequestError('Buffer rechazó el contenido. Revisa el formato, las dimensiones y los permisos de la cuenta.'+(typeof data.createPost.message==='string'&&data.createPost.message?` Detalle de Buffer: ${data.createPost.message.replace(/\s+/g,' ').slice(0,300)}`:''),true);
    if(!data.createPost.post?.id)throw new BufferRequestError('Buffer no devolvió el identificador del envío.');
    const state=bufferState({...data.createPost.post,schedulingType:data.createPost.post.schedulingType??body.mode});await updateJob(env,org,post.id,state,'',data.createPost.post.id);
    if(state==='scheduled')await db.prepare("UPDATE posts SET status='Planificado',updated_at=? WHERE id=? AND updated_at=? AND org_id=?").bind(stamp(),post.id,post.updated_at,org).run();
