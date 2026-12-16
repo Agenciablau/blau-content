@@ -8,7 +8,7 @@ export async function bufferQuery(key:string|undefined,query:string,variables:Re
  if(!key)throw new BufferRequestError('Configura la conexión con Buffer.',true);
  let response:Response;try{response=await fetch('https://api.buffer.com',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({query,variables}),signal:AbortSignal.timeout(30000)});}catch{throw new BufferRequestError('No se ha recibido confirmación de Buffer. Revisa el envío antes de repetirlo.');}
  let body:any;try{body=await response.json();}catch{throw new BufferRequestError('Buffer no devolvió una confirmación válida.');}
- if(!response.ok||body.errors?.length)throw new BufferRequestError(response.status===401?'La clave de Buffer no es válida.':'Buffer rechazó la petición. Revisa la conexión y los permisos.',response.status===401||response.status===403||response.status===429);
+ if(!response.ok||body.errors?.length){const detail=[response.ok?'':`HTTP ${response.status}`,...(Array.isArray(body.errors)?body.errors:[]).slice(0,2).map((e:any)=>String(e?.message??'').replace(/\s+/g,' ').slice(0,200)).filter(Boolean)].join(' · ');throw new BufferRequestError(response.status===401?'La clave de Buffer no es válida.':'Buffer rechazó la petición. Revisa la conexión y los permisos.'+(detail?` Detalle de Buffer: ${detail}`:''),response.status===401||response.status===403||response.status===429);}
  return body.data;
 }
 export async function bufferChannels(key:string|undefined){
